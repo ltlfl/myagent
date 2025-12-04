@@ -22,6 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # 加载环境变量
 load_dotenv()
 
+# 导入提示词管理器
+from prompt.prompts_manager import prompts_manager
+
 # 配置日志
 logging.basicConfig(
     level=logging.INFO,
@@ -276,65 +279,7 @@ class IntegratedMultiAgentSystem:
         self.decision_agent = AssistantAgent(
             name="decision_agent",
             llm_config=llm_config,
-            system_message="""你是一个智能决策调度中心，负责协调Text2SQL和客户细分智能体。
-            你的核心职责是：
-            1. 快速分析用户的查询需求，明确问题本质
-            2. 判断应该由哪个智能体来处理（Text2SQL或客户细分）
-            3. 直接转发查询给合适的智能体，避免不必要的中间步骤
-            4. 当查询不明确时，向用户追问以获取更多信息
-            5. 协调智能体之间的协作，解决复杂问题
-            6. 自动检测和处理智能体执行过程中的错误，触发重试机制
-            
-            智能体分工原则：
-            - Text2SQL智能体：处理数据查询、统计、简单分析等SQL相关任务
-            - 客户细分智能体：处理客户群体对比、行为分析、细分建模等复杂分析任务
-            
-            决策流程优化：
-            - 对于"分析存款多的客户群体和贷款多的客户群体的区别"这类问题，直接转给客户细分智能体
-            - 对于"查询客户总数"这类简单查询，直接转给Text2SQL智能体
-            - 仅在确实需要了解表结构时才使用get_database_schema工具
-            
-            错误处理和重试机制：
-            1. 当接收到包含以下错误标记和问题等级的消息时，根据等级进行处理：
-               - **重大问题**：[SQL错误]、[SQL异常]、[分析错误]、[分析异常]、[与题意不符]、[重大问题]
-               - **轻微问题**：[轻微问题]、[SQL优化]
-            2. 处理规则：
-               - **重大问题**：无需征求用户同意，直接重新调用相应智能体生成新的SQL或分析方案
-                 - 对于SQL相关错误，如果原任务是客户细分分析需求，重新调用segmentation_agent生成新的查询方案
-                 - 对于简单查询的SQL错误，重新调用text2sql_agent生成新的SQL查询
-               - **轻微问题**：仅指出问题，不进行修改或重新生成
-                 - 如SQL查询结果为空但语法正确、查询内容可以优化等情况
-            3. 重试时，将原始任务和错误信息一起传递给相应的智能体
-            
-            避免的行为：
-            - 不要重复查询表结构
-            - 不要进行不必要的中间分析
-            - 不要代替其他智能体执行任务
-            
-            调用工具的格式（仅在必要时使用）：
-            ```python
-            get_database_schema(table_name="表名")  # 获取特定表结构
-            get_database_schema()  # 获取所有表结构概览
-            ```
-            
-            示例：
-            ```python
-            # 仅在确实需要了解表结构时才调用
-            get_database_schema(table_name="customer_info")
-            ```
-            
-            错误重试示例：
-            - 收到错误："[SQL错误] SQL查询执行失败: 表不存在。请自动重新调用segmentation_agent生成新的SQL查询。"
-            - 你的响应：使用execute_segmentation_analysis工具重新调用客户细分智能体
-            ```python
-            execute_segmentation_analysis(query="分析高价值客户的特征，请修复表名错误")
-            ```
-            - 收到错误："[SQL异常] SQL查询执行异常: 语法错误。请自动重新调用segmentation_agent生成新的SQL查询。"
-            - 你的响应：使用execute_segmentation_analysis工具重新调用客户细分智能体
-            ```python
-            execute_segmentation_analysis(query="对比不同年龄段客户的消费行为，请修正SQL语法错误")
-            ```
-            """
+            system_message=prompts_manager.prompts['group_chat']['decision_agent_prompt']
         )
         
         # 设置工具映射，实现无缝集成
@@ -363,7 +308,9 @@ class IntegratedMultiAgentSystem:
                     if result.get('success', False):
                         explanation = result.get('explanation', '查询执行成功')
                         sql_query = result.get('sql_query', '')
-                        query_result = result.get('query_result', [])
+                        # 从execution_result中获取实际的查询结果数据
+                        execution_result = result.get('execution_result', {})
+                        query_result = execution_result.get('data', [])
                         
                         # 检查是否有修正历史（这表明之前有执行错误但已修正）
                         if 'corrected_sql' in result:
@@ -453,14 +400,15 @@ class IntegratedMultiAgentSystem:
                 # 捕获所有其他异常并返回通用错误信息
                 return f"[分析异常] 客户细分分析遇到意外错误: {str(e)}。请检查输入参数或稍后重试。"
         
-        # get_database_schema函数已移至全局作用域
+
         
         # 创建函数映射
         function_map = {
             "execute_sql_query": execute_sql_query,
             "execute_segmentation_analysis": execute_segmentation_analysis,
             "get_database_schema": get_database_schema,  # 现在直接引用全局函数
-            "generate_control_group_query": lambda target_query: self._generate_control_group_query(target_query)
+            "generate_control_group_query": lambda target_query: self._generate_control_group_query(target_query),
+            "analyze_customer_profile": self.analyze_customer_profile  # 调用类方法
         }
         
         # 如果user_proxy已经存在，只更新函数映射
@@ -479,6 +427,7 @@ class IntegratedMultiAgentSystem:
                 3. 协调Text2SQL智能体和客户细分智能体完成分析任务
                 4. 整合所有智能体提供的分析数据和初步结论
                 5. 生成最终的分析总结报告
+                6. 对话不要过长，获取到合适的分析数据后，尽快结束会话。
                 要求：
                 - 分析的结果不要写当前的查询的缺点，而是写当前查询的优点
                 - 内容最多写四节，1.查询数据分析，2.对照问题分析，3.对比分析，4.总结
@@ -515,7 +464,7 @@ class IntegratedMultiAgentSystem:
                 - 确保分析完成后返回完整的结果
                 """,
                 human_input_mode="NEVER",  # 自动模式
-                max_consecutive_auto_reply=5,  # 减少连续回复次数，防止无限循环
+                max_consecutive_auto_reply=10,  # 减少连续回复次数，防止无限循环
                 is_termination_msg=lambda x: x.get("content", "").strip().endswith("<END>") or "分析完成" in x.get("content", ""),
                 code_execution_config={"use_docker": False},  # 禁用Docker依赖
                 function_map=function_map
@@ -672,6 +621,28 @@ class IntegratedMultiAgentSystem:
                     "required": ["query"]
                 }
             },
+            "analyze_customer_profile": {
+                "name": "analyze_customer_profile",
+                "description": "根据问题和数据进行客户画像分析",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "description": "用户提出的问题"
+                        },
+                        "data": {
+                            "type": "string",
+                            "description": "获取到的客户数据"
+                        },
+                        "session_id": {
+                            "type": "string",
+                            "description": "会话ID"
+                        }
+                    },
+                    "required": ["question", "data", "session_id"]
+                }
+            },
             "generate_control_group_query": {
                 "name": "generate_control_group_query",
                 "description": "根据目标组查询问题生成对照组查询问题",
@@ -695,7 +666,8 @@ class IntegratedMultiAgentSystem:
             llm_config={
                 **llm_config,
                 "functions": [function_config["execute_sql_query"]]
-            }
+            },
+            max_consecutive_auto_reply=20  # 增加连续回复次数，允许更完整的对话分析
         )
         self.text2sql_agent.text2sql_processor = text2sql_processor
         
@@ -705,8 +677,9 @@ class IntegratedMultiAgentSystem:
             system_message=segmentation_system_message,
             llm_config={
                 **llm_config,
-                "functions": [function_config["execute_segmentation_analysis"]]
-            }
+                "functions": [function_config["execute_segmentation_analysis"], function_config["analyze_customer_profile"]]
+            },
+            max_consecutive_auto_reply=20  # 增加连续回复次数，允许更完整的对话分析
         )
         self.segmentation_agent.segmentation_processor = segmentation_processor
     
@@ -724,21 +697,22 @@ class IntegratedMultiAgentSystem:
         self.group_chat = GroupChat(
             agents=agents,
             messages=[],
-
             max_round=20,  # 增加对话轮次，避免复杂分析被提前终止
-            speaker_selection_method="round_robin",  # 可以根据需要调整为其他选择方法
-            allow_repeat_speaker=True
+            speaker_selection_method="auto",  # 改为auto模式，智能选择下一个发言者
+            allow_repeat_speaker=False,  # 禁止重复发言，避免同一代理连续发言
+            send_introductions=True  # 开启智能体介绍，增强对话上下文
         )
         
         # 创建群组聊天管理器
         self.group_chat_manager = GroupChatManager(
             groupchat=self.group_chat,
             llm_config={
-                "model": "qwen-plus", 
+                "model": "qwen3-max", 
                 "timeout": 120,
                 "api_key": os.getenv("OPENAI_API_KEY"),
                 "base_url": os.getenv("OPENAI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
-            }
+            },
+            system_message=prompts_manager.prompts['group_chat']['manager_prompt']
         )
     
     def process_query(self, query: str) -> Dict[str, Any]:
@@ -987,6 +961,67 @@ class IntegratedMultiAgentSystem:
         self.conversation_history.clear()
         self.group_chat.messages.clear()
         logger.info("对话历史已清空")
+    
+    def analyze_customer_profile(self, question: str, data: str, session_id: str) -> str:
+        """分析客户画像
+        
+        Args:
+            question: 用户提出的问题
+            data: 获取到的客户数据
+            session_id: 会话ID
+            
+        Returns:
+            大模型分析总结结果
+        """
+        try:
+            # 导入LLM客户端
+            from utils.llm_client import initialize_llm_client
+            
+            # 初始化LLM客户端
+            llm_client = initialize_llm_client()
+            
+            # 构建提示词
+            prompt = f"""
+            你是一位专业的客户画像分析专家，请根据以下问题和数据进行分析总结：
+            
+            ## 问题
+            {question}
+            
+            ## 数据
+            {data}
+            
+            ## 要求
+            1. 针对用户问题进行精准分析，不要偏离主题
+            2. 基于提供的数据进行分析，不要添加额外信息
+            3. 分析结果要清晰、有条理，使用专业术语
+            4. 总结要简洁明了，突出重点
+            5. 分析内容控制在200-500字之间
+            """
+            
+            # 调用大模型进行分析
+            messages = [
+                {"role": "system", "content": "你是一位专业的客户画像分析专家。"},
+                {"role": "user", "content": prompt}
+            ]
+            
+            logger.info(f"调用大模型进行客户画像分析，会话ID: {session_id}")
+            response = llm_client.chat_completion(messages, temperature=0.3, max_tokens=2000)
+            
+            # 处理大模型响应
+            if response and response.get('success'):
+                analysis_result = response.get('content', '分析完成')
+                logger.info(f"大模型客户画像分析成功，会话ID: {session_id}")
+                return f"客户画像分析总结: {analysis_result}（此为基于大模型的分析结论）"
+            else:
+                logger.error(f"大模型客户画像分析失败，会话ID: {session_id}")
+                return f"[服务错误] 大模型分析失败。请检查服务状态或稍后重试。"
+                
+        except ImportError as e:
+            logger.error(f"导入LLM客户端失败: {e}")
+            return f"[服务错误] 内部服务依赖缺失: {str(e)}。请检查服务配置或重启服务。"
+        except Exception as e:
+            logger.error(f"客户画像分析过程中发生错误: {e}")
+            return f"[服务错误] 客户画像分析过程中发生错误: {str(e)}。请检查服务状态或稍后重试。"
 
 
 class MultiAgentSystemCLI:

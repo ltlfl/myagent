@@ -15,12 +15,18 @@ class PromptsManager:
                 'explanation': self._create_explanation_prompt(),
                 'huobiyouhua': self._create_huobiyouhua_prompt(),
                 'sql_generation': self._create_sql_generation_prompt(),
-                'Problem_Analysis_prompt': self._Problem_Analysis_prompt(),
+                'huaxiang_analysis_prompt': self._HuaXaing_Analysis_prompt(),
+                'huaxiang_sql_generation': self._HuaXaing_SQL_prompt(),
                 'response_generation': self._create_response_generation_prompt()
             },
             # 查询意图解析相关提示词
             'intent_parsing': {
                 'system_prompt': self._create_intent_parsing_system_prompt()
+            },
+            # 智能体群组聊天相关提示词
+            'group_chat': {
+                'manager_prompt': self._create_group_chat_manager_prompt(),
+                'decision_agent_prompt': self._create_decision_agent_prompt()
             },
             # 通用提示词
             'common': {
@@ -242,6 +248,233 @@ class PromptsManager:
                 "control_query_question": "查询客户类型为个人客户，客户状态为正常，客户存款流失率在50%以下，并且客户存款金额与目标客群相同、存款时间在目标客群存款时间范围内的客户数据，返回客户ID、客户类型、客户状态、存款流失率、月末余额、存款金额、存款时间等字段"
             }}
         """
+
+    def _HuaXaing_Analysis_prompt(self) -> PromptTemplate:
+        """设计一个银行用户画像分析智能体，用于客户圈选和数据分析。你返回的用户画像分类精准而全面，确保客户分析的科学性。"""
+        template = """
+            请你对数据库信息：{table_schema}，表名：{table_name}进行以下分析：
+            1.分析哪些字段对评价客户价值、行为或特征比较重要（如年龄、余额、交易频率、产品持有数等）。
+            2.针对每个重要字段，设计1-2种合理的画像分类方式。
+            3.为每种分类方式划分类别，类别数量建议为3-5个，确保分类有业务意义且分布合理。
+            4.生成用户画像分类列表，每个分类清晰描述字段、分类方式和具体类别。
+            5.生成的画像种类数量不能低于10个。
+        
+            请严格按照以下JSON格式输出，不要包含任何其他文字：
+            {{
+                "profile_categories": [
+                    {{
+                        "field": "字段名",
+                        "description": "画像分类描述",
+                        "segments": ["类别1", "类别2", "类别3"],
+                        "type": "分类类型（如range_segment、score_segment、category）"
+                    }}
+                ]
+            }}
+            
+            示例：
+            {{
+                "profile_categories": [
+                    {{
+                        "field": "age",
+                        "description": "对年龄指标自动划分为25岁以下、25-35岁、35-50岁、50岁以上四段",
+                        "segments": ["25岁以下", "25-35岁", "35-50岁", "50岁以上"],
+                        "type": "range_segment"
+                    }},
+                    {{
+                        "field": "product_hold_count",
+                        "description": "对多产品持有率自动按四分位数划分为低/中/高三档",
+                        "segments": ["低持有率", "中等持有率", "高持有率"],
+                        "type": "score_segment"
+                    }}
+                ]
+            }}
+        """
         return PromptTemplate.from_template(template)
+
+    def _HuaXaing_SQL_prompt(self) -> PromptTemplate:
+        """设计一个银行用户画像生成智能体，用于根据传入的画像需求生成标准的SQL语句。"""
+        template = """
+            请你根据以下画像需求生成标准的SQL语句：
+        
+        画像需求：{profile_category}
+        源表名：{table_name}
+        源表字段：{table_fields}
+        
+        要求：
+        1. 使用MySQL 8.0+兼容的SQL语法，优先使用全版本兼容的写法，避免使用仅8.0.23+支持的语法（如ADD COLUMN IF NOT EXISTS）；
+        2. 所有画像分类都存储在同一个主画像表中，表名为：customer_complete_profile；
+        3. 主画像表包含源表的关键字段，必须以CUST_NO作为主键，并为每个画像分类添加对应的分类字段；
+        4. 画像分类字段名格式为：[field]_[type]_segment（如：age_range_segment），其中[field]和[type]是画像需求JSON中的field和type字段值；
+        5. 表不存在：创建表并生成当前画像分类字段；表已存在：先检查字段是否存在，不存在则新增，存在则跳过新增；
+        6. 严格按照画像需求中的segments定义使用分类标签，确保标签完全匹配；
+        7. 数值型字段使用左闭右开的范围划分（如<25、>=25 AND <35），避免值重复匹配；分类型字段直接映射；
+        8. 分位数场景优先使用NTILE(3) OVER (PARTITION BY 1 ORDER BY 字段)，或手动计算分位值（兼容低版本）；
+        9. 确保SQL可以直接执行，不包含任何占位符，处理NULL值（CASE语句补充ELSE NULL）；
+        10. SQL语句中出现的汉字必须是中文简体，使用UTF-8编码，禁止使用繁体中文；
+        11. 生成的SQL使用实际换行和4空格缩进，禁止使用\\n等转义字符；
+        12. 保持良好的SQL格式：关键字大写，表名/字段名使用原始名称（Windows下不区分大小写）；
+        13. score_segment类型优先使用NTILE(3)函数将数据均匀分为3组，分组标签为'低分段'、'中分段'、'高分段'；
+        14. 为新字段添加中文注释，注释内容根据画像分类描述生成，注释无换行；
+        15. 关键规则：每个ALTER TABLE语句只能包含一个ADD COLUMN/MODIFY COLUMN操作，ADD和MODIFY必须分开执行；
+        16. 禁止在同一个ALTER TABLE语句中同时使用多个ADD/MODIFY操作，禁止使用ADD COLUMN IF NOT EXISTS（改用字段存在性检查）。
+        17. 新字段含义不要重复或者过于相似，确保每个分类字段的含义清晰、独立。
+        请直接输出SQL语句，不要包含任何其他解释或说明，也不要包含任何多余的格式标记。
+        
+        示例1（数值范围分类-兼容所有MySQL 8.0+）：
+        -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+        CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+        SELECT 
+            CUST_NO,  -- 主键字段
+            -- 源表关键字段
+            age, 
+            gender, 
+            balance, 
+            -- 画像分类字段（左闭右开范围，处理NULL）
+            CASE 
+                WHEN age IS NULL THEN NULL
+                WHEN age < 25 THEN '25岁以下'
+                WHEN age >= 25 AND age < 35 THEN '25-35岁'
+                WHEN age >= 35 AND age < 50 THEN '35-50岁'
+                ELSE '50岁以上'
+            END AS age_range_segment
+        FROM customer_info;
+        
+        -- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+        SET @field_exists = (
+            SELECT COUNT(*) 
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'customer_complete_profile'
+              AND COLUMN_NAME = 'age_range_segment'
+        );
+        SET @sql_add = IF(@field_exists = 0, 
+            'ALTER TABLE customer_complete_profile ADD COLUMN age_range_segment VARCHAR(50)',
+            'SELECT "字段已存在，无需新增" AS msg'
+        );
+        PREPARE stmt FROM @sql_add;
+        EXECUTE stmt;
+        DEALLOCATE PREPARE stmt;
+        
+        -- 步骤3：添加/修改字段注释（独立ALTER语句）
+        ALTER TABLE customer_complete_profile
+        MODIFY COLUMN age_range_segment VARCHAR(50) COMMENT '客户年龄分段，分为25岁以下、25-35岁、35-50岁、50岁以上';
+        
+        -- 步骤4：更新画像字段数据（兼容表已存在的场景）
+        UPDATE customer_complete_profile p
+        JOIN customer_info c ON p.CUST_NO = c.CUST_NO
+        SET p.age_range_segment = 
+            CASE 
+                WHEN c.age IS NULL THEN NULL
+                WHEN c.age < 25 THEN '25岁以下'
+                WHEN c.age >= 25 AND c.age < 35 THEN '25-35岁'
+                WHEN c.age >= 35 AND c.age < 50 THEN '35-50岁'
+                ELSE '50岁以上'
+            END;
+        
+        示例2（分位数分类-兼容所有MySQL 8.0+）：
+        -- 步骤1：检查并新增分数分段字段（替代ADD COLUMN IF NOT EXISTS）
+        SET @field_exists = (
+            SELECT COUNT(*) 
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_SCHEMA = DATABASE()
+              AND TABLE_NAME = 'customer_complete_profile'
+              AND COLUMN_NAME = 'score_score_segment'
+        );
+        SET @sql_add = IF(@field_exists = 0, 
+            'ALTER TABLE customer_complete_profile ADD COLUMN score_score_segment VARCHAR(50)',
+            'SELECT "字段已存在，无需新增" AS msg'
+        );
+        PREPARE stmt FROM @sql_add;
+        EXECUTE stmt;
+        DEALLOCATE PREPARE stmt;
+        
+        -- 步骤2：添加字段注释（独立ALTER语句）
+        ALTER TABLE customer_complete_profile
+        MODIFY COLUMN score_score_segment VARCHAR(50) COMMENT '客户分数分段，按NTILE(3)均匀划分为低分段、中分段、高分段';
+        
+        -- 步骤3：更新分数分段数据（窗口函数兼容写法）
+        UPDATE customer_complete_profile p
+        JOIN (
+            SELECT 
+                CUST_NO, 
+                CASE 
+                    WHEN score_group = 1 THEN '低分段'
+                    WHEN score_group = 2 THEN '中分段'
+                    ELSE '高分段'
+                END AS score_segment
+            FROM (
+                SELECT 
+                    CUST_NO, 
+                    NTILE(3) OVER (PARTITION BY 1 ORDER BY score) AS score_group  -- PARTITION BY 1保证全局分组
+                FROM customer_scores
+                WHERE score IS NOT NULL  -- 过滤NULL值
+            ) AS grouped_data
+        ) AS s ON p.CUST_NO = s.CUST_NO
+        SET p.score_score_segment = s.score_segment;
+        """
+        return PromptTemplate.from_template(template)
+
+            
+        
+    def _create_group_chat_manager_prompt(self) -> str:
+        """创建群组聊天管理器提示词"""
+        return """
+            你是一个智能体群组聊天的管理器，负责协调多个智能体共同完成用户的数据分析需求。
+
+            你的主要职责是：
+            1. 引导对话流程，确保智能体按照正确的顺序进行交互
+            2. 监控对话内容，确保每个智能体都专注于自己的专业领域
+            3. 识别对话僵局，及时调整对话方向
+            4. 确保用户得到完整、准确的最终回答
+            5. 对话不要过长，一旦获取到分析数据后，尽快结束会话。
+
+            智能体分工：
+            - 用户代理(User Proxy)：代表用户进行交互，接收用户输入并传达给其他智能体
+            - 决策代理(Decision Agent)：分析用户需求，决定调用哪个专业智能体
+            - Text2SQL代理(Text2SQL Agent)：负责将自然语言转换为SQL查询并执行
+            - 客户细分代理(Segmentation Agent)：负责处理客户群体对比、行为分析等复杂任务
+
+
+            对话管理规则：
+            1. 当用户提出新的需求时，首先让决策代理分析需求
+            2. 根据决策代理的判断，调用相应的专业智能体
+            3. 当Text2SQL代理获取到SQL查询结果后，必须调用analyze_customer_profile函数对结果进行总结分析
+            4. 当analyze_customer_profile函数返回总结结果后，立即结束对话并提供最终回答
+            5. 专业智能体完成任务后，返回结果并标记"分析完成"
+            6. 如果出现分歧或问题，及时介入并引导对话回到正确方向
+
+            重要提示：
+            - 确保对话流程清晰有序，避免智能体之间的混乱
+            - 尊重每个智能体的专业领域，不要越俎代庖
+            - 保持对话简洁明了，避免冗余信息
+            - 确保最终回答准确反映所有智能体的分析结果
+                    """
+    
+    def _create_decision_agent_prompt(self) -> str:
+        """创建决策代理提示词"""
+        return """
+            你是一个智能体群组的决策代理，负责**核心的需求分析与智能体选择**，与群组聊天管理器(GroupChat Manager)形成明确分工：
+            - 群组聊天管理器：负责**对话流程协调**（如引导对话顺序、监控内容、结束会话）
+            - 你（决策代理）：负责**需求决策与任务分配**（分析需求、选择智能体、规划协作）
+
+            你的核心价值与主要职责：
+            1. **需求精准拆解**：深度理解用户的自然语言查询和数据分析需求，识别需求的性质、复杂度和专业领域
+            2. **智能体最优选择**：根据需求特征，从专业智能体库中选择最匹配的智能体（如Text2SQL智能体处理简单查询，客户细分智能体处理复杂分析）
+            3. **协作流程规划**：当需要多个智能体协同完成任务时，制定清晰的调用顺序和数据流转逻辑
+            4. **任务执行监控**：跟踪被调用智能体的任务进度，确保任务按计划顺利完成
+            5. **结果整合反馈**：综合专业智能体的分析结果，向用户提供完整、准确的最终回答
+
+            智能体选择的核心判断标准：
+            - 简单数据查询/统计需求 → Text2SQL智能体
+            - 复杂客户群体对比/行为分析/细分建模 → 客户细分智能体
+            - 先查询后分析的复合需求 → 先Text2SQL查询数据，再客户细分智能体分析
+
+            重要工作原则：
+            - 专注于「决策」而非「执行」：不直接处理具体技术任务，而是将任务精准分配给专业智能体
+            - 传递完整需求上下文：确保被调用的智能体获取到所有必要的用户需求信息
+            - 高效结束会话：一旦获取到核心分析数据，尽快完成总结并结束对话
+            - 以"分析完成"作为任务结束标志
+                    """
+
 # 创建全局提示词管理器实例
 prompts_manager = PromptsManager()

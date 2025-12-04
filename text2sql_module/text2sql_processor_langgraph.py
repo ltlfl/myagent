@@ -119,6 +119,14 @@ class Text2SQLProcessorLangGraph:
                 openai_api_base=self.openai_api_base,
                 temperature=0.1
             )
+
+            self.model_coder = ChatOpenAI(
+                model="qwen3-coder-30b-a3b-instruct",
+                openai_api_key= "sk-820e321dee794acea8332b3ce2e6abc5",
+                openai_api_base=self.openai_api_base,
+                temperature=0.1
+            )
+
             logger.info("语言模型初始化成功")
             
         except Exception as e:
@@ -169,9 +177,9 @@ class Text2SQLProcessorLangGraph:
                 
                 # 只有当模型初始化成功时才创建查询链
                 # 语言模型，数据库连接，提示词，最多返回结果数，通过这几个生成SQL查询
-                if self.model:
+                if self.model_coder:
                     self.query_chain = create_sql_query_chain(
-                        self.model, 
+                        self.model_coder, 
                         self.db, 
                         prompt=self.prompt,
                         k=None  # 避免LIMIT限制
@@ -196,8 +204,8 @@ class Text2SQLProcessorLangGraph:
                     )
                 
                 # 只有当模型初始化成功时才创建解释链
-                if self.model:
-                    self.explanation_chain = explanation_template | self.model | StrOutputParser()
+                if self.model_coder:
+                    self.explanation_chain = explanation_template | self.model_coder | StrOutputParser()
                     logger.debug("解释链初始化成功")
                 else:
                     self.explanation_chain = None
@@ -347,7 +355,7 @@ class Text2SQLProcessorLangGraph:
                 "question": enhanced_question,
                 "top_k": None,
                 "target_sql_part": "请在原始SQL的结构上根据问题直接修改，格式生成新的SQL语句。要求两个SQL语句是严格的对照组，除了关键问题有区别外所有结构必须保持完全一致。原始SQL:\n" + target_sql if target_sql else "",
-                "table_info": f"\n\n数据库表结构信息：\n{table_info_json_str}" if table_info_json_str else ""
+                "table_info": f"\n\n生成的SQL必须严格遵守数据库表结构信息，不能包含任何不存在的字段或表名。数据库表结构信息：\n{table_info_json_str}" if table_info_json_str else ""
             }
             
             # 如果是因为查询结果为空而重试，添加额外提示要求LLM放松查询条件
@@ -447,7 +455,7 @@ class Text2SQLProcessorLangGraph:
             # 构建验证请求
             validation_input = f"{validation_prompt}\n数据库表结构信息：\n{table_info_json_str}\n\n待验证SQL: {sql}\n\n请严格按照上述要求，仅返回JSON格式结果，不要添加任何其他文字："
             
-            response = self.model.invoke([HumanMessage(content=validation_input)])
+            response = self.model_coder.invoke([HumanMessage(content=validation_input)])
             
             # 解析验证结果
             try:
@@ -525,7 +533,7 @@ class Text2SQLProcessorLangGraph:
             
             while retry_count < max_retries:
                 try:
-                    llm_response = self.model.invoke(messages)
+                    llm_response = self.model_coder.invoke(messages)
                     logger.debug("使用优化提示词生成SQL成功")
                     break
                 except Exception as invoke_error:
@@ -762,7 +770,7 @@ class Text2SQLProcessorLangGraph:
                 """
             
             # 调用大模型分析错误并修正SQL
-            response = self.model.invoke([HumanMessage(content=error_analysis_prompt)])
+            response = self.model_coder.invoke([HumanMessage(content=error_analysis_prompt)])
             corrected_sql = response.content.strip()
             
             # 清理修正后的SQL
@@ -1118,7 +1126,7 @@ class Text2SQLProcessorLangGraph:
             # 构建验证请求
             validation_input = f"{validation_prompt}\n\n待验证SQL: {sql}\n\n请严格按照上述要求，仅返回JSON格式结果，不要添加任何其他文字："
             
-            response = self.model.invoke([HumanMessage(content=validation_input)])
+            response = self.model_coder.invoke([HumanMessage(content=validation_input)])
             
             # 解析验证结果
             try:
@@ -1184,7 +1192,7 @@ class Text2SQLProcessorLangGraph:
                         'db_uri': self.db_uri.split('@')[-1] if '@' in self.db_uri else 'unknown'
                     }
                 }
-                logger.info(f"查询处理成功，返回{response['row_count']}行结果")
+                logger.info(f"查询处理成功")
                 return response
             else:
                 response = {
