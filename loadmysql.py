@@ -67,7 +67,7 @@ CREATE_TABLE_SQLS = [
         ADDRESS VARCHAR(200) NOT NULL COMMENT '联系地址',
         OCCUP_CD VARCHAR(6) NOT NULL COMMENT '职业代码',
         RISK_LEVEL VARCHAR(2) NOT NULL COMMENT '客户风险等级（01-低，02-中，03-高）',
-        CUST_STATUS VARCHAR(1) NOT NULL COMMENT '客户状态（0-正常，1-冻结，9-销户）',
+      
         OPEN_ORG VARCHAR(10) NOT NULL COMMENT '开户机构代码',
         CUST_TYPE VARCHAR(2) NOT NULL COMMENT '客户类型（"01-个人""02-企业"，用于筛选个人客户）',
         PRIMARY KEY (CUST_NO)
@@ -88,11 +88,22 @@ CREATE_TABLE_SQLS = [
         PRIMARY KEY (PROD_CD)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品信息表';
     """,
+    # 客户渠道偏好表
+    """
+    CREATE TABLE IF NOT EXISTS customer_channel_preference (
+        CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号',
+        MB_TRANS_RATE DECIMAL(6,4) NOT NULL COMMENT '手机银行交易占比（近 3 个月）',
+        COUNTER_TRANS_RATE DECIMAL(6,4) NOT NULL COMMENT '柜面交易占比（近 3 个月）',
+        CHANNEL_ACTIVE_SCORE INT NOT NULL COMMENT '渠道活跃度评分（0-100，综合各渠道频次）',
+        PRIMARY KEY (CUST_NO),
+        FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户渠道偏好表';
+    """,
     # 存款业务表
     """
     CREATE TABLE IF NOT EXISTS deposit_business (
-        ACCT_NO VARCHAR(25) NOT NULL COMMENT '账号',
-        CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号（关联customer_info）',
+        ACCT_NO VARCHAR(25) NOT NULL UNIQUE COMMENT '账号',
+        CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号（关联customer_info和customer_channel_preference）',
         PROD_CD VARCHAR(20) NOT NULL COMMENT '产品代码（关联product_info）',
         ACCT_TYPE VARCHAR(3) NOT NULL COMMENT '账户类型（101-活期，201-定期）',
         ACCT_STATUS VARCHAR(1) NOT NULL COMMENT '账户状态',
@@ -104,8 +115,9 @@ CREATE_TABLE_SQLS = [
         LAST_TRN_DT CHAR(8) NOT NULL COMMENT '最后交易日期（YYYYMMDD）',
         MTH_AVG_BAL DECIMAL(18,2) NOT NULL COMMENT '月日均余额',
         MATURITY_DT CHAR(8) COMMENT '定期存款到期日（用于产品到期集中度计算）',
-        PRIMARY KEY (ACCT_NO),
+        PRIMARY KEY (CUST_NO),
         FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO),
+        FOREIGN KEY (CUST_NO) REFERENCES customer_channel_preference(CUST_NO),
         FOREIGN KEY (PROD_CD) REFERENCES product_info(PROD_CD)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='存款业务表';
     """,
@@ -173,17 +185,7 @@ CREATE_TABLE_SQLS = [
         FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户产品持有汇总表';
     """,
-    # 5. 客户渠道偏好表
-    """
-    CREATE TABLE IF NOT EXISTS customer_channel_preference (
-        CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号',
-        MB_TRANS_RATE DECIMAL(6,4) NOT NULL COMMENT '手机银行交易占比（近 3 个月）',
-        COUNTER_TRANS_RATE DECIMAL(6,4) NOT NULL COMMENT '柜面交易占比（近 3 个月）',
-        CHANNEL_ACTIVE_SCORE INT NOT NULL COMMENT '渠道活跃度评分（0-100，综合各渠道频次）',
-        PRIMARY KEY (CUST_NO),
-        FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='客户渠道偏好表';
-    """,
+
     # 6. 营销活动与策略执行表
     """
     CREATE TABLE IF NOT EXISTS marketing_campaign (
@@ -227,14 +229,32 @@ CREATE_TABLE_SQLS = [
         ID INT AUTO_INCREMENT NOT NULL COMMENT '主键ID',
         CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号（关联customer_info.CUST_NO）',
         MONTH VARCHAR(7) NOT NULL COMMENT '月份（格式：2024/MM）',
-        DEPOSIT_AMT DECIMAL(18,2) NOT NULL COMMENT '月存款金额（已脱敏）',
-        CHANGE_AMT DECIMAL(18,2) NOT NULL COMMENT '环比变化金额（已脱敏）',
+        DEPOSIT_AMT DECIMAL(18,2) NOT NULL COMMENT '月存款金额',
+        CHANGE_AMT DECIMAL(18,2) NOT NULL COMMENT '环比变化金额',
         CHANGE_RATE DECIMAL(10,4) NOT NULL COMMENT '环比变化率',
         CREATE_TIME DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
         PRIMARY KEY (ID),
         FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO),
         UNIQUE KEY idx_cust_month (CUST_NO, MONTH)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户月存款变化信息表';
+    """,
+    # 10. 产品集中度表
+    """
+    CREATE TABLE IF NOT EXISTS product_concentration (
+        CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号（关联customer_info.CUST_NO）',
+        TOTAL_PRODUCT_COUNT INT NOT NULL COMMENT '总产品笔数',
+        EXPIRING_PRODUCT_COUNT INT NOT NULL COMMENT '到期产品笔数',
+        EXPIRY_30_DAYS INT NOT NULL COMMENT '30天内到期产品笔数',
+        EXPIRY_60_DAYS INT NOT NULL COMMENT '60天内到期产品笔数',
+        EXPIRY_90_DAYS INT NOT NULL COMMENT '90天内到期产品笔数',
+        EXPIRY_180_DAYS INT NOT NULL COMMENT '180天内到期产品笔数',
+        EXPIRY_RATE_30_DAYS DECIMAL(7,4) NOT NULL COMMENT '30天内到期比例（%）',
+        EXPIRY_RATE_60_DAYS DECIMAL(7,4) NOT NULL COMMENT '60天内到期比例（%）',
+        EXPIRY_RATE_90_DAYS DECIMAL(7,4) NOT NULL COMMENT '90天内到期比例（%）',
+        EXPIRY_RATE_180_DAYS DECIMAL(7,4) NOT NULL COMMENT '180天内到期比例（%）',
+        PRIMARY KEY (CUST_NO),
+        FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='产品集中度表';
     """
 ]
 
@@ -270,8 +290,7 @@ def generate_customer_info(count=50):
         occup_cd = f"2020{fake.random_int(10, 99)}"
         # 客户风险等级
         risk_level = random.choice(list(RISK_LEVEL_MAP.keys()))
-        # 客户状态
-        cust_status = random.choice(["0", "1"])  # 大概率正常/冻结，少用销户
+  
         # 开户机构
         open_org = f"11000{fake.random_int(1000, 9999)}"
         # 客户类型
@@ -279,7 +298,7 @@ def generate_customer_info(count=50):
         
         data.append((
             cust_no, cust_nam, id_type, id_no, birth_dt, gender,
-            mobile_n, address, occup_cd, risk_level, cust_status, open_org, cust_type
+            mobile_n, address, occup_cd, risk_level, open_org, cust_type
         ))
     return data
 
@@ -299,13 +318,56 @@ def generate_product_info():
     ]
     return data
 
-def generate_deposit_business(cust_list, prod_list, count=80):
+def generate_deposit_business(cust_list, prod_list, count=100):
     """生成存款业务（关联客户和产品）"""
     data = []
     cust_nos = [c[0] for c in cust_list]
     dep_prods = [p[0] for p in prod_list if p[2] == "DEP"]  # 只选存款产品
     
-    for i in range(count):
+    # 1. 首先为每个客户生成至少一条记录
+    for cust_no in cust_nos:
+        # 账号
+        acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
+        # 关联产品
+        prod_cd = random.choice(dep_prods)
+        # 账户类型
+        acct_type = "101" if prod_cd.endswith("001") else "201"
+        # 账户状态
+        acct_status = random.choice(list(ACCT_STATUS_MAP.keys()))
+        # 货币代码
+        ccy_cd = random.choice(CCY_CD_MAP)
+        # 余额（根据产品类型生成）
+        if acct_type == "101":
+            cur_bal = round(random.uniform(100.00, 50000.00), 2)
+            fix_bal = 0.00
+        else:
+            cur_bal = 0.00
+            fix_bal = round(random.uniform(1000.00, 1000000.00), 2)
+        # 冻结金额
+        frozen_amt = round(random.uniform(0.00, cur_bal * 0.3), 2) if cur_bal > 0 else 0.00
+        # 开户日期
+        open_date = fake.date_between(start_date="-5y", end_date="-1m")
+        open_dt = open_date.strftime("%Y%m%d")
+        # 最后交易日期
+        last_trn_dt = fake.date_between(start_date=open_date, end_date="today").strftime("%Y%m%d")
+        # 月日均余额
+        mth_avg_bal = round(random.uniform(cur_bal * 0.5, cur_bal * 0.9) if cur_bal > 0 else fix_bal * 0.8, 2)
+        # 定期存款到期日（仅定期账户有）
+        if acct_type == "201":
+            # 根据产品期限计算到期日
+            prod_term = next((p[6] for p in prod_list if p[0] == prod_cd), 360)
+            maturity_dt = (open_date + timedelta(days=prod_term)).strftime("%Y%m%d")
+        else:
+            maturity_dt = None
+        
+        data.append((
+            acct_no, cust_no, prod_cd, acct_type, acct_status, ccy_cd,
+            cur_bal, fix_bal, frozen_amt, open_dt, last_trn_dt, mth_avg_bal, maturity_dt
+        ))
+    
+    # 2. 如果需要更多记录（当count > 客户数量时），则随机生成额外的记录
+    additional_count = max(0, count - len(cust_list))
+    for i in range(additional_count):
         # 账号
         acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
         # 关联客户
@@ -346,6 +408,7 @@ def generate_deposit_business(cust_list, prod_list, count=80):
             acct_no, cust_no, prod_cd, acct_type, acct_status, ccy_cd,
             cur_bal, fix_bal, frozen_amt, open_dt, last_trn_dt, mth_avg_bal, maturity_dt
         ))
+    
     return data
 
 def generate_loan_business(cust_list, prod_list, count=30):
@@ -624,22 +687,62 @@ def generate_customer_monthly_deposit_change(cust_list, months=12):
             # 脱敏规则：保留量级，隐藏具体值
             # 例如：12367 -> 12***，3213221 -> 32*****，123234 -> 12****
             # 注意：实际存储的是原始数值，这里我们在生成时对数值进行脱敏处理
-            # 脱敏处理：保留前两位有效数字，其余替换为随机数
-            # 这里我们采用乘随机因子的方式进行脱敏，但保持整体分布
-            deposit_amt_desensitized = round(deposit_amt * random.uniform(0.95, 1.05), 2)
-            change_amt_desensitized = round(change_amt * random.uniform(0.95, 1.05), 2)
-            
+            # 移除脱敏处理，直接存储原始计算值
             data.append((
                 None,  # ID (自增)
                 cust_no,
                 month,
-                deposit_amt_desensitized,
-                change_amt_desensitized,
+                deposit_amt,  # 原始存款金额
+                change_amt,   # 原始变化金额
                 change_rate
             ))
             
             # 更新上个月的存款金额，用于下月计算
             prev_deposit = deposit_amt
+    
+    return data
+
+def generate_product_concentration(cust_list):
+    """生成产品集中度数据"""
+    data = []
+    cust_nos = [c[0] for c in cust_list]
+    
+    for cust_no in cust_nos:
+        # 总产品笔数（3-8笔）
+        total_product_count = random.randint(3, 8)
+        
+        # 到期产品笔数（1-总产品笔数）
+        expiring_product_count = random.randint(1, total_product_count)
+        
+        # 30天、60天、90天、180天内到期的产品笔数
+        # 这些数字应该逐渐增加，且总和不超过到期产品笔数
+        expiry_30_days = random.randint(0, expiring_product_count)
+        remaining = expiring_product_count - expiry_30_days
+        expiry_60_days = random.randint(0, remaining)
+        remaining -= expiry_60_days
+        expiry_90_days = random.randint(0, remaining)
+        remaining -= expiry_90_days
+        expiry_180_days = remaining
+        
+        # 计算到期比例
+        expiry_rate_30_days = round((expiry_30_days / total_product_count) * 100, 4) if total_product_count > 0 else 0.0
+        expiry_rate_60_days = round(((expiry_30_days + expiry_60_days) / total_product_count) * 100, 4) if total_product_count > 0 else 0.0
+        expiry_rate_90_days = round(((expiry_30_days + expiry_60_days + expiry_90_days) / total_product_count) * 100, 4) if total_product_count > 0 else 0.0
+        expiry_rate_180_days = round((expiring_product_count / total_product_count) * 100, 4) if total_product_count > 0 else 0.0
+        
+        data.append((
+            cust_no,
+            total_product_count,
+            expiring_product_count,
+            expiry_30_days,
+            expiry_60_days,
+            expiry_90_days,
+            expiry_180_days,
+            expiry_rate_30_days,
+            expiry_rate_60_days,
+            expiry_rate_90_days,
+            expiry_rate_180_days
+        ))
     
     return data
 
@@ -657,6 +760,7 @@ def import_data_to_mysql():
             # 第一层：引用其他表的表
             'customer_transaction',  # 引用customer_info和deposit_business
             'customer_product_hold',  # 可能引用customer_info、deposit_business和loan_business
+            'product_concentration',  # 引用customer_info
             
             # 第二层：业务表
             'deposit_business',  # 引用customer_info和product_info
@@ -692,7 +796,8 @@ def import_data_to_mysql():
         # 2. 生成数据
         customer_data = generate_customer_info(count=100)
         product_data = generate_product_info()
-        deposit_data = generate_deposit_business(customer_data, product_data, count=80)
+        # 生成存款业务数据，每个客户一条记录
+        deposit_data = generate_deposit_business(customer_data, product_data, count=100)
         loan_data = generate_loan_business(customer_data, product_data, count=30)
         finance_product_data = generate_finance_product_info(10)
         org_region_data = generate_org_region(customer_data)
@@ -703,12 +808,14 @@ def import_data_to_mysql():
         marketing_campaign_data = generate_marketing_campaign(customer_data, 100)
         customer_extend_info_data = generate_customer_extend_info(customer_data)
         customer_monthly_deposit_change_data = generate_customer_monthly_deposit_change(customer_data, 12)
+        # 生成产品集中度数据
+        product_concentration_data = generate_product_concentration(customer_data)
         print("虚拟数据生成成功！")
 
         # 3. 插入客户信息
         cust_sql = """
-        INSERT INTO customer_info (CUST_NO, CUST_NAM, ID_TYPE, ID_NO, BIRTH_DT, GENDER, MOBILE_N, ADDRESS, OCCUP_CD, RISK_LEVEL, CUST_STATUS, OPEN_ORG, CUST_TYPE)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO customer_info (CUST_NO, CUST_NAM, ID_TYPE, ID_NO, BIRTH_DT, GENDER, MOBILE_N, ADDRESS, OCCUP_CD, RISK_LEVEL, OPEN_ORG, CUST_TYPE)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
         cursor.executemany(cust_sql, customer_data)
         print(f"插入客户信息 {len(customer_data)} 条")
@@ -721,25 +828,40 @@ def import_data_to_mysql():
         cursor.executemany(prod_sql, product_data)
         print(f"插入产品信息 {len(product_data)} 条")
 
-        # 5. 插入存款业务
+        # 5. 插入客户渠道偏好数据
+        customer_channel_preference_sql = """
+        INSERT INTO customer_channel_preference (CUST_NO, MB_TRANS_RATE, COUNTER_TRANS_RATE, CHANNEL_ACTIVE_SCORE)
+        VALUES (%s, %s, %s, %s)
+        """
+        valid_cust_nos = {c[0] for c in customer_data}
+        filtered_channel_preference_data = []
+        
+        for row in customer_channel_preference_data:
+            # 确保客户号存在于customer_info中
+            if row[0] in valid_cust_nos:
+                filtered_channel_preference_data.append(row)
+        
+        cursor.executemany(customer_channel_preference_sql, filtered_channel_preference_data)
+        print(f"插入客户渠道偏好数据 {len(filtered_channel_preference_data)} 条")
+        
+        # 6. 插入存款业务
         deposit_sql = """
         INSERT INTO deposit_business (ACCT_NO, CUST_NO, PROD_CD, ACCT_TYPE, ACCT_STATUS, CCY_CD, CUR_BAL, FIX_BAL, FROZEN_AMT, OPEN_DT, LAST_TRN_DT, MTH_AVG_BAL, MATURITY_DT)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
         # 确保存款业务中的客户号和产品代码都有效
-        valid_cust_nos = {c[0] for c in customer_data}
         valid_prod_cds = {p[0] for p in product_data}
         filtered_deposit_data = []
         
         for row in deposit_data:
-            # 确保客户号存在于customer_info中且产品代码存在于product_info中
+            # 确保客户号存在于customer_info和customer_channel_preference中，且产品代码存在于product_info中
             if row[1] in valid_cust_nos and row[2] in valid_prod_cds:
                 filtered_deposit_data.append(row)
         
         cursor.executemany(deposit_sql, filtered_deposit_data)
         print(f"插入存款业务 {len(filtered_deposit_data)} 条")
 
-        # 6. 插入贷款业务
+        # 7. 插入贷款业务
         loan_sql = """
         INSERT INTO loan_business (DUE_BILL_NO, LN_ACCT_NO, CUST_NO, PROD_CD, LN_TYPE, LN_VARIETY, CONT_AMT, LN_BAL, DISB_DT, MATURITY_DT, INT_RATE, REPAY_MODE, LN_STATUS, OVERDUE_DAYS, CLASS_5, MTH_DUE_AMT)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -756,7 +878,7 @@ def import_data_to_mysql():
         print(f"插入贷款业务 {len(filtered_loan_data)} 条")
         print(f"确保了存款和贷款业务中的客户号和产品代码都有效")
         
-        # 7. 插入理财产品信息
+        # 8. 插入理财产品信息
         finance_prod_sql = """
         INSERT INTO finance_product_info (FIN_PROD_CD, FIN_PROD_NAM, RISK_LEVEL, REDEMPTION_DT)
         VALUES (%s, %s, %s, %s)
@@ -764,7 +886,7 @@ def import_data_to_mysql():
         cursor.executemany(finance_prod_sql, finance_product_data)
         print(f"插入理财产品信息 {len(finance_product_data)} 条")
         
-        # 8. 插入机构与区域关联数据
+        # 9. 插入机构与区域关联数据
         org_region_sql = """
         INSERT INTO org_region (ORG_CD, BRANCH_NAME, REGION)
         VALUES (%s, %s, %s)
@@ -772,13 +894,12 @@ def import_data_to_mysql():
         cursor.executemany(org_region_sql, org_region_data)
         print(f"插入机构与区域关联数据 {len(org_region_data)} 条")
         
-        # 9. 插入客户交易明细数据
+        # 10. 插入客户交易明细数据
         customer_transaction_sql = """
         INSERT INTO customer_transaction (TRANS_ID, CUST_NO, ACCT_NO, TRANS_DT, TRANS_AMT, TRANS_TYPE, CHANNEL, TRANS_STATUS)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         """
         # 确保交易数据中的客户号和账号都有效
-        valid_cust_nos = {c[0] for c in customer_data}
         valid_acct_nos = {d[0] for d in deposit_data}
         filtered_transaction_data = []
         
@@ -798,7 +919,6 @@ def import_data_to_mysql():
         VALUES (%s, %s, %s, %s, %s, %s, %s)
         """
         # 确保客户号有效
-        valid_cust_nos = {c[0] for c in customer_data}
         filtered_product_hold_data = []
         
         for row in customer_product_hold_data:
@@ -808,21 +928,6 @@ def import_data_to_mysql():
         
         cursor.executemany(customer_product_hold_sql, filtered_product_hold_data)
         print(f"插入客户产品持有汇总数据 {len(filtered_product_hold_data)} 条")
-        
-        # 12. 插入客户渠道偏好数据
-        customer_channel_preference_sql = """
-        INSERT INTO customer_channel_preference (CUST_NO, MB_TRANS_RATE, COUNTER_TRANS_RATE, CHANNEL_ACTIVE_SCORE)
-        VALUES (%s, %s, %s, %s)
-        """
-        filtered_channel_preference_data = []
-        
-        for row in customer_channel_preference_data:
-            # 确保客户号存在于customer_info中
-            if row[0] in valid_cust_nos:
-                filtered_channel_preference_data.append(row)
-        
-        cursor.executemany(customer_channel_preference_sql, filtered_channel_preference_data)
-        print(f"插入客户渠道偏好数据 {len(filtered_channel_preference_data)} 条")
         
         # 13. 插入营销活动数据
         marketing_campaign_sql = """
@@ -872,6 +977,23 @@ def import_data_to_mysql():
         cursor.executemany(customer_monthly_deposit_change_sql, filtered_deposit_change_data)
         print(f"插入客户月存款变化信息数据 {len(filtered_deposit_change_data)} 条")
         print(f"确保了 {len(filtered_deposit_change_data)} 条记录的客户号都在customer_info表中存在")
+
+        # 16. 插入产品集中度数据
+        product_concentration_sql = """
+        INSERT INTO product_concentration (CUST_NO, TOTAL_PRODUCT_COUNT, EXPIRING_PRODUCT_COUNT, EXPIRY_30_DAYS, EXPIRY_60_DAYS, EXPIRY_90_DAYS, EXPIRY_180_DAYS, EXPIRY_RATE_30_DAYS, EXPIRY_RATE_60_DAYS, EXPIRY_RATE_90_DAYS, EXPIRY_RATE_180_DAYS)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        # 确保只使用有效的客户号
+        filtered_concentration_data = []
+        
+        for row in product_concentration_data:
+            # 确保客户号存在于customer_info中
+            if row[0] in valid_cust_nos:
+                filtered_concentration_data.append(row)
+        
+        cursor.executemany(product_concentration_sql, filtered_concentration_data)
+        print(f"插入产品集中度数据 {len(filtered_concentration_data)} 条")
+        print(f"确保了 {len(filtered_concentration_data)} 条记录的客户号都在customer_info表中存在")
 
         # 提交事务
         conn.commit()

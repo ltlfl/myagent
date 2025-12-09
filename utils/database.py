@@ -3,7 +3,7 @@
 """
 import pymysql
 import logging
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Union
 from contextlib import contextmanager
 from config import DATABASE_CONFIG
 
@@ -41,19 +41,23 @@ class DatabaseManager:
             self.logger.error(f"查询执行错误: {e}")
             raise
     
-    def execute_update(self, query: str, params: Optional[tuple] = None) -> int:
-        """执行更新语句"""
+    def execute_update(self, query: str, params: Optional[Union[tuple, List[tuple]]] = None) -> int:
+        """执行更新语句，支持批量插入"""
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute(query, params)
+                if params and isinstance(params, list):
+                    # 批量插入
+                    cursor.executemany(query, params)
+                else:
+                    # 单个插入
+                    cursor.execute(query, params)
                 affected_rows = cursor.rowcount
                 conn.commit()
                 cursor.close()
                 return affected_rows
         except Exception as e:
             self.logger.error(f"更新执行错误: {e}")
-            conn.rollback()
             raise
     
     def get_table_schema(self, table_name: str) -> List[Dict[str, Any]]:

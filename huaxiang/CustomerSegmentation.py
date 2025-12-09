@@ -70,7 +70,6 @@ class CustomerSegmentationState(TypedDict):
     original_query: str
     enhanced_query: str
     target_query_question: str
-    control_query_question: str
     Primitive_sql: str
     corresponding_sql: str
     target_sql: str
@@ -236,9 +235,8 @@ class CustomerSegmentationLangGraph:
                     # 获取问题分析提示词
                     problem_analysis_prompt = prompts_manager.get_prompt('text2sql', 'Problem_Analysis_prompt') or \
                         "你是一个数据分析专家，请分析以下问题并直接返回JSON格式的结果，\
-                            包含target_query_question和control_query_question两个字段。\
-                            target_query_question是用于调用text2sql的目标客群查询问题，\
-                            control_query_question是用于调用text2sql的对照组查询问题。"
+                            包含target_query_question字段。\
+                            target_query_question是用于调用text2sql的目标客群查询问题。"
                     
                     # 构建完整的提示信息
                     if hasattr(problem_analysis_prompt, 'format'):
@@ -299,62 +297,45 @@ class CustomerSegmentationLangGraph:
                                 logger.error("JSON结果中缺少target_query_question字段")
                                 return {'error': '问题分析失败：缺少目标客群查询问题'}
                             
-                            # 如果没有对照组查询问题，设置为空字符串
-                            if 'control_query_question' not in json_result:
-                                json_result['control_query_question'] = ''
-                                logger.warning("JSON结果中缺少control_query_question字段，设置为空")
-                            
-                            logger.info(f"成功生成目标客群查询问题: {json_result['target_query_question'][:100]}...")
-                            if json_result['control_query_question']:
-                                logger.info(f"成功生成对照组查询问题: {json_result['control_query_question'][:100]}...")
-                            else:
-                                logger.info("未生成对照组查询问题")
-                            
                             # 返回包含两个查询问题的结果
                             return {
-                                'enhanced_query': question,
-                                'target_query_question': json_result['target_query_question'],
-                                'control_query_question': json_result['control_query_question']
-                            }
+                    'enhanced_query': question,
+                    'target_query_question': json_result['target_query_question']
+                }
                         else:
                             logger.error("无法从模型响应中提取有效的JSON")
                             # 返回备用结果
                             return {
                                 'enhanced_query': question,
-                                'target_query_question': question,
-                                'control_query_question': ''
+                                'target_query_question': question
                             }
                     except json.JSONDecodeError as json_error:
                         logger.error(f"JSON解析失败: {json_error}")
                         # 返回备用结果
                         return {
                             'enhanced_query': question,
-                            'target_query_question': question,
-                            'control_query_question': ''
+                            'target_query_question': question
                         }
                 except Exception as llm_error:
                     logger.error(f"使用模型进行问题分析失败: {llm_error}")
                     # 返回备用结果
                     return {
                         'enhanced_query': question,
-                        'target_query_question': question,
-                        'control_query_question': ''
+                        'target_query_question': question
                     }
             else:
                 logger.warning("模型未初始化，使用原始问题")
                 # 返回备用结果
                 return {
                     'enhanced_query': question,
-                    'target_query_question': question,
-                    'control_query_question': ''
+                    'target_query_question': question
                 }
         except Exception as e:
             logger.error(f"查询增强和问题分析失败: {e}")
             return {
                 'error': f'查询增强和问题分析失败: {str(e)}',
                 'success': False,
-                'target_query_question': question,
-                'control_query_question': ''
+                'target_query_question': question
             }
 
     def _target_query_sql_node(self, state: CustomerSegmentationState) -> Dict[str, Any]:

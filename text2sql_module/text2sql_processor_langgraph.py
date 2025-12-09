@@ -3,8 +3,15 @@ Text2SQL模块 - 基于LangGraph实现的自然语言转SQL处理器
 保持与原始Text2SQLProcessor相同的功能接口
 """
 import os
+import sys
 import json
 import logging
+
+# 添加项目根目录到Python路径，解决模块导入问题
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if project_root not in sys.path:
+    sys.path.append(project_root)
+    logging.info(f"已将项目根目录添加到Python路径: {project_root}")
 # 导入dotenv来加载.env文件
 try:
     from dotenv import load_dotenv
@@ -527,7 +534,7 @@ class Text2SQLProcessorLangGraph:
                                 ]
                             
             # 调用模型生成优化的SQL - 添加重试机制
-            max_retries = 3
+            max_retries = 1
             retry_count = 0
             llm_response = None
             

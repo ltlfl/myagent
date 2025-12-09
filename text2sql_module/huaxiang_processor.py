@@ -479,8 +479,11 @@ class BankProfileProcessor:
             for sql_info in state["generated_sqls"]:
                 if sql_info["status"] == "pending_confirmation":
                     try:
-                        # 将多条SQL语句分割成单独的语句
-                        sql_statements = [stmt.strip() for stmt in sql_info["sql"].split(';') if stmt.strip()]
+                        import sqlparse
+                        # 使用sqlparse正确分割多条SQL语句（处理字符串中的分号等情况）
+                        sql_statements = sqlparse.split(sql_info["sql"])
+                        # 过滤掉空语句
+                        sql_statements = [stmt.strip() for stmt in sql_statements if stmt.strip()]
                         
                         # 逐条执行SQL语句
                         for sql_stmt in sql_statements:
