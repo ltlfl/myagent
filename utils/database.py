@@ -85,7 +85,19 @@ class DatabaseManager:
         """
         result = self.execute_query(query, (self.config['database'],))
         return [row['TABLE_NAME'] for row in result]
-    
+    def get_all_customer_complete_profile(self) -> List[Dict[str, Any]]:
+        """获取customer_complete_profile表的所有字段信息"""
+        query = """
+            SELECT 
+            COLUMN_NAME,COLUMN_COMMENT
+        FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE 
+            TABLE_SCHEMA = %s
+            AND TABLE_NAME = "customer_complete_profile" 
+        ORDER BY ORDINAL_POSITION;
+        """
+        result = self.execute_query(query, (self.config['database'],))
+        return result
     def get_table_relationships(self) -> List[Dict[str, Any]]:
         """获取表关系信息"""
         query = """

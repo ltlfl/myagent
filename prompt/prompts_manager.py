@@ -13,16 +13,19 @@ class PromptsManager:
             # Text2SQL相关提示词
             'text2sql': {
                 'explanation': self._create_explanation_prompt(),
+                'apriori_explanation': self._create_apriori_explanation_prompt(),
                 'huobiyouhua': self._create_huobiyouhua_prompt(),
                 'sql_generation': self._create_sql_generation_prompt(),
                 'huaxiang_analysis_prompt': self._HuaXaing_Analysis_prompt(),
                 'huaxiang_sql_generation': self._HuaXaing_SQL_prompt(),
                 'response_generation': self._create_response_generation_prompt(),
-                'Problem_Analysis_prompt': self._Problem_Analysis_prompt()
+                'Problem_Analysis_prompt': self._Problem_Analysis_prompt(),
+                'get_Apriori_need_data_prompt': self._create_get_Apriori_need_data_prompt()
             },
             # 查询意图解析相关提示词
             'intent_parsing': {
-                'system_prompt': self._create_intent_parsing_system_prompt()
+                'system_prompt': self._create_intent_parsing_system_prompt(),
+                'Apriori_need_field_prompt': self._create_Apriori_need_field_prompt()
             },
             # 智能体群组聊天相关提示词
             'group_chat': {
@@ -31,23 +34,83 @@ class PromptsManager:
             },
             # 通用提示词
             'common': {
-                'sql_validation': self._create_sql_validation_prompt()
+                'sql_validation': self._create_sql_validation_prompt(),
+                'error_analysis_prompt': self._create_error_analysis_prompt()
             }
         }
-    
+    def _create_error_analysis_prompt(self) -> PromptTemplate:
+        """创建错误分析提示词"""
+        template = """你是一个SQL专家，需要分析SQL执行错误并智能修正SQL语句。
+
+                原始问题：{original_query}
+
+                失败的SQL语句：{sql_query}
+
+                执行错误信息：{error_message}
+
+                {table_info_str}
+
+                请仔细分析错误信息，识别具体的错误类型，并基于以下策略修正SQL语句：
+
+                常见错误类型及修正策略：
+                1. 字段不存在错误（如Unknown column）：
+                - 检查字段名拼写是否正确
+                - 检查表别名是否正确（如ci.OPEN_DT中的ci是否对应正确的表）
+                - 根据语义选择最合适的字段名
+                - 如果字段不存在但语义相近，选择最接近的字段
+
+                2. 表不存在错误：
+                - 检查表名拼写是否正确
+                - 检查表是否在可用表列表中
+                - 根据查询语义选择最合适的表
+
+                3. 语法错误：
+                - 检查SQL语法是否符合标准
+                - 修正括号、引号等语法问题
+                - 确保关键字使用正确
+
+                4. 权限错误：
+                - 确保查询是只读操作（SELECT、SHOW、DESCRIBE）
+                - 避免使用危险操作
+
+                修正原则：
+                - 保持查询的原始语义不变
+                - 只修正错误部分，不要改变查询逻辑
+                - 确保修正后的SQL能够正确执行
+                - 优先选择语义最接近的修正方案
+
+                请直接返回修正后的SQL语句，不要添加任何解释：
+                """
+        return PromptTemplate.from_template(template)
+    def _create_apriori_explanation_prompt(self) -> PromptTemplate:
+        """创建Apriori算法结果解释提示词"""
+        template = """
+        基于以下用户问题和Apriori算法分析结果，请提供自然语言的回答：
+
+        用户问题：{input}
+        Apriori算法结果：{apriori_result}
+
+        请用简洁、清晰的中文回答用户的问题。
+        - 先解释频繁项集的含义和发现的重要项集
+        - 再解释关联规则的含义和发现的重要规则
+        - 结合业务场景分析这些发现的意义
+        - 如果没有发现有效规则，说明原因
+        """
+        return PromptTemplate.from_template(template, partial_variables={'input': ''})
+
     def _create_explanation_prompt(self) -> PromptTemplate:
         """创建结果解释提示词"""
         template = """
         基于以下用户问题和SQL查询结果，请提供自然语言的回答：
 
-        用户问题：{question}
+        用户问题：{question}{input}
         SQL查询：{sql_query}
         查询结果：{query_result}
         原始查询结果：{raw_result}
 
         请用简洁、清晰的中文回答用户的问题。请同时考虑格式化的查询结果和原始查询结果，确保回答准确反映所有查询到的数据。如果查询结果为空，请说明没有找到相关数据。
         """
-        return PromptTemplate.from_template(template)
+        return PromptTemplate.from_template(template, partial_variables={'question': '', 'input': ''})
     
     def _create_sql_generation_prompt(self) -> str:
         """创建SQL生成系统提示词"""
@@ -254,38 +317,70 @@ class PromptsManager:
         """设计一个银行用户画像分析智能体，用于客户圈选和数据分析。你返回的用户画像分类精准而全面，确保客户分析的科学性。"""
         template = """
             请你对数据库信息：{table_schema}，表名：{table_name}进行以下分析：
-            1.分析哪些字段对评价客户价值、行为或特征比较重要（如年龄、余额、交易频率、产品持有数等）。
-            2.针对每个重要字段，设计1-2种合理的画像分类方式。
-            3.为每种分类方式划分类别，类别数量建议为3-5个，确保分类有业务意义且分布合理。
-            4.生成用户画像分类列表，每个分类清晰描述字段、分类方式和具体类别。
-            5.生成的画像种类数量不能低于10个。
+            1. 首先全面分析所有字段，识别出对评价客户价值、行为或特征最为重要的字段：
+               - 客户基本特征：年龄、性别、职业、教育程度等
+               - 财务状况：余额、收入、负债、信用评分等
+               - 行为特征：交易频率、交易金额、产品持有数、渠道偏好等
+               - 风险特征：逾期记录、违约风险、风险等级等
+            2. 针对每个重要字段，设计1-2种合理的画像分类方式：
+               - 数值型字段：可采用四分位数、等距划分、业务规则划分等方式
+               - 类别型字段：可直接使用类别或进行合理合并
+               - 日期型字段：可转换为年龄、客户生命周期等衍生字段后再划分
+            3. 为每种分类方式划分类别，类别数量建议为3-5个，确保：
+               - 分类有明确的业务意义
+               - 类别之间界限清晰，不重叠
+               - 能反映数据的实际分布情况
+               - 便于业务人员理解和应用
+            4. 生成用户画像分类列表，每个分类需包含：
+               - 具体字段名（包含表名前缀更佳）
+               - 清晰的分类描述
+               - 具体的类别划分
+               - 分类类型
+           
+            重要提示：
+            - 生成的画像种类数量必须超过10个，越多越好
+            - 画像种类应尽可能来自不同的字段和表，避免重复或相似的分类
+            - 优先选择对业务决策有直接帮助的分类方式
+            - 确保分类逻辑在银行业务场景中具有实际应用价值
+            - 优秀示例里面的分类方式必须实现
+            
+            优秀示例：
+            - customer_channel_preference表.CHANNEL_ACTIVE_SCORE：低活跃(<30分)、中活跃(30-70分)、高活跃(>70分)
+            - customer_extend_info表.EDUCATION：初中及以下、高中/中专、本科/大专、硕士及以上
+            - customer_info表.BIRTH_DT：00后、90后、80后、70后、60后及以上
         
-            请严格按照以下JSON格式输出，不要包含任何其他文字：
+            请严格按照以下JSON格式输出，不要包含任何其他文字（如解释、说明等）：
             {{
                 "profile_categories": [
                     {{
-                        "field": "字段名",
-                        "description": "画像分类描述",
+                        "field": "完整字段名",
+                        "description": "清晰描述分类逻辑和业务意义",
                         "segments": ["类别1", "类别2", "类别3"],
-                        "type": "分类类型（如range_segment、score_segment、category）"
+                        "type": "分类类型（range_segment/score_segment/category/time_segment等）"
                     }}
                 ]
             }}
             
-            示例：
+            输出示例：
             {{
                 "profile_categories": [
                     {{
-                        "field": "age",
-                        "description": "对年龄指标自动划分为25岁以下、25-35岁、35-50岁、50岁以上四段",
+                        "field": "customer_info.age",
+                        "description": "根据客户年龄划分生命周期阶段，便于营销策略制定",
                         "segments": ["25岁以下", "25-35岁", "35-50岁", "50岁以上"],
                         "type": "range_segment"
                     }},
                     {{
-                        "field": "product_hold_count",
-                        "description": "对多产品持有率自动按四分位数划分为低/中/高三档",
-                        "segments": ["低持有率", "中等持有率", "高持有率"],
+                        "field": "customer_account.balance",
+                        "description": "按四分位数划分客户账户余额，识别高价值客户",
+                        "segments": ["低余额(0-1万)", "中等余额(1-10万)", "高余额(10-50万)", "超高余额(50万以上)"],
                         "type": "score_segment"
+                    }},
+                    {{
+                        "field": "customer_preference.channel",
+                        "description": "根据客户主要使用渠道进行分类，优化服务体验",
+                        "segments": ["手机银行", "网上银行", "柜台", "自助设备"],
+                        "type": "category"
                     }}
                 ]
             }}
@@ -456,7 +551,50 @@ class PromptsManager:
             - 尊重每个智能体的专业领域，不要越俎代庖
             - 始终以用户需求为中心，确保最终回答满足用户的数据分析需求
                     """
-    
+    def _create_Apriori_need_field_prompt(self) -> str:
+        """创建Apriori算法需要的字段提示词"""
+        return """
+            你是一个问题分析智能体，负责对用户的问题进行分析，结合customer_complete_profile表的字段，找出能够解释用户需求的字段。
+            
+            你的主要职责是：
+            1. 分析用户需求，从传入的数据库字段中识别适合Apriori算法的字段
+            2. 选择2-5个最相关的分类字段
+            3. 确保选择的字段具有足够的离散值和数据量，适合项集分析
+            4. 若用户需求中未包含适合的字段，需说明情况并提供建议的默认字段
+            注意：
+            1. 你只能选择customer_complete_profile表中的字段查询，且必须是除了user_id，MB_TRANS_RATE，COUNTER_TRANS_RATE，CHANNEL_ACTIVE_SCORE字段外的其他字段，且必须是三个字段
+            2. 返回的数据不能用任何文字说明，只能是字段名的列表。
+            返回数据格式：
+            ["字段1", "字段2", "字段3"]
+        """
+    def _create_get_Apriori_need_data_prompt(self) -> PromptTemplate:
+        """创建SQL语句生成智能体提示词，用于获取Apriori算法需要的数据"""
+        template = """
+            你是一个智能体群组的SQL语句生成智能体，负责根据指定的字段生成查询语句，获取Apriori算法需要的数据。
+            
+            数据库表信息：
+            {table_info}
+            
+            用户问题：{question}
+            
+            你的主要职责是：
+            1. 你只能选择customer_complete_profile表中的字段查询，且必须是除了user_id，MB_TRANS_RATE，COUNTER_TRANS_RATE，CHANNEL_ACTIVE_SCORE字段外的其他字段，且是三个以上字段
+            2. 确保查询结果按主键或时间字段分组，每组数据形成一个事务项集
+            3. 过滤掉空值和无效数据，确保数据质量
+            4. 生成的SQL语句应符合MySQL语法规范
+            5. 最多返回{top_k}条结果
+
+            输入示例：
+            - 表名：customer_complete_profile
+            - 需要的字段：["COUNTER_TRANS_RATE_range_segment", "CHANNEL_ACTIVE_SCORE_score_segment", "COUNTER_TRANS_RATE_category_segment"]
+            
+            输出示例：
+            "SELECT COUNTER_TRANS_RATE_range_segment, CHANNEL_ACTIVE_SCORE_score_segment, COUNTER_TRANS_RATE_category_segment FROM customer_complete_profile WHERE COUNTER_TRANS_RATE_range_segment IS NOT NULL AND CHANNEL_ACTIVE_SCORE_score_segment IS NOT NULL AND COUNTER_TRANS_RATE_category_segment IS NOT NULL GROUP BY COUNTER_TRANS_RATE_range_segment, CHANNEL_ACTIVE_SCORE_score_segment, COUNTER_TRANS_RATE_category_segment"
+            
+            返回数据格式：
+            [["用户1", "电子产品", "微信支付"], ["用户1", "服装", "支付宝"], ["用户2", "食品", "微信支付"]]
+        """
+        return PromptTemplate.from_template(template)
     def _create_decision_agent_prompt(self) -> str:
         """创建决策代理提示词"""
         return """
