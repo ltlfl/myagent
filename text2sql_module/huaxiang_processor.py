@@ -203,7 +203,7 @@ class BankProfileProcessor:
             
             # 选择第一个表作为默认表（实际应用中可能需要用户选择）
             ######################################这里选择我们使用哪个表：tables[0],########################
-            selected_table = tables if tables else ""
+            selected_table = tables[5] if tables else ""
             
             # 从连接字符串中提取数据库名
             import re
@@ -369,15 +369,28 @@ class BankProfileProcessor:
             
             logger.info(f"根据画像种类生成SQL语句，共{len(profile_categories)}种画像")
             
-            # 获取源表字段信息
-            table_fields = []
+            # 获取源表字段信息（包含字段名和类型）
+            table_fields_with_types = []
             if isinstance(table_schema, list):
-                # 如果table_schema是列表（每个元素是包含column_name的字典）
-                table_fields = [col['column_name'] for col in table_schema if 'column_name' in col]
+                # 如果table_schema是列表（每个元素是包含column_name和data_type的字典）
+                for col in table_schema:
+                    if 'column_name' in col:
+                        field_info = {
+                            'name': col['column_name'],
+                            'type': col.get('data_type', '')
+                        }
+                        table_fields_with_types.append(field_info)
             elif isinstance(table_schema, str):
                 # 如果table_schema是字符串（SQL DDL语句）
-                fields_match = re.findall(r'`([^`]+)`\s+[^,]+', table_schema)
-                table_fields = fields_match if fields_match else []
+                fields_match = re.findall(r'`([^`]+)`\s+([^,]+)', table_schema)
+                for field_name, field_type in fields_match:
+                    table_fields_with_types.append({
+                        'name': field_name,
+                        'type': field_type.strip()
+                    })
+            
+            # 提取字段名列表，保持向后兼容
+            table_fields = [field['name'] for field in table_fields_with_types]
             
             # 获取优化后的SQL生成提示词
             sql_prompt = prompts_manager.get_prompt('text2sql', 'huaxiang_sql_generation')
@@ -390,7 +403,7 @@ class BankProfileProcessor:
                     prompt = sql_prompt.format(
                         profile_category=json.dumps(category),
                         table_name=table_name,
-                        table_fields=table_fields
+                        table_fields=json.dumps(table_fields_with_types)
                     )
                     model = ChatOpenAI(
                                 model="qwen3-coder-30b-a3b-instruct",

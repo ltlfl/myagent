@@ -1052,8 +1052,7 @@ class MultiAgentSystemCLI:
         
         if result.get('success'):
             print("查询成功!")
-            print("\n结果解释:")
-            print(result.get('explanation', ''))
+           
             
             # 显示对话历史摘要
             if 'chat_history' in result:
