@@ -76283,3 +76283,1291 @@ SET p.CHANNEL_ACTIVE_SCORE_score_segment =
         ELSE '高响应客户(75-100)'
     END;
 2025-12-10 15:25:26,783 - __main__ - INFO - 画像生成过程完成
+2025-12-10 15:59:05,234 - logger_set - INFO - 日志系统初始化完成，将记录到myagent.log文件
+2025-12-10 15:59:05,382 - __main__ - INFO - 数据库连接初始化成功
+2025-12-10 15:59:07,595 - __main__ - INFO - 语言模型初始化成功
+2025-12-10 15:59:07,613 - __main__ - INFO - LangGraph工作流初始化成功
+2025-12-10 15:59:07,613 - __main__ - INFO - 银行客户画像处理器初始化完成，模型: qwen-plus
+2025-12-10 15:59:07,618 - __main__ - INFO - 获取到数据库表: ['customer_channel_preference', 'customer_complete_profile', 'customer_extend_info', 'customer_info', 'customer_k_means', 'customer_monthly_deposit_change', 'customer_product_hold', 'customer_transaction', 'deposit_business', 'finance_product_info', 'generated_label_sqls', 'loan_business', 'marketing_campaign', 'org_region', 'product_concentration', 'product_info']
+2025-12-10 15:59:07,619 - __main__ - INFO - 获取表 ['customer_channel_preference', 'customer_complete_profile', 'customer_extend_info', 'customer_info', 'customer_k_means', 'customer_monthly_deposit_change', 'customer_product_hold', 'customer_transaction', 'deposit_business', 'finance_product_info', 'generated_label_sqls', 'loan_business', 'marketing_campaign', 'org_region', 'product_concentration', 'product_info'] 的结构
+2025-12-10 15:59:07,621 - __main__ - ERROR - 获取表结构失败: (pymysql.err.ProgrammingError) (1103, "Incorrect table name '['customer_channel_preference', 'customer_complete_profile', 'customer_extend_info', 'customer_info''")
+[SQL: DESCRIBE `['customer_channel_preference', 'customer_complete_profile', 'customer_extend_info', 'customer_info', 'customer_k_means', 'customer_monthly_deposit_change', 'customer_product_hold', 'customer_transaction', 'deposit_business', 'finance_product_info', 'generated_label_sqls', 'loan_business', 'marketing_campaign', 'org_region', 'product_concentration', 'product_info']`]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2025-12-10 15:59:07,623 - __main__ - INFO - 根据表结构生成画像种类: ['customer_channel_preference', 'customer_complete_profile', 'customer_extend_info', 'customer_info', 'customer_k_means', 'customer_monthly_deposit_change', 'customer_product_hold', 'customer_transaction', 'deposit_business', 'finance_product_info', 'generated_label_sqls', 'loan_business', 'marketing_campaign', 'org_region', 'product_concentration', 'product_info']
+2025-12-10 16:00:03,821 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:03,829 - __main__ - INFO - 生成的画像种类: [{'field': 'customer_info.BIRTH_DT', 'description': '根据客户出生年份划分代际群体，反映不同年代客户的金融行为偏好和生命周期阶段', 'segments': ['00后(2000年后)', '90后(1990-1999)', '80后(1980-1989)', '70后(1970-1979)', '60后及以前(1969年前)'], 'type': 'time_segment'}, {'field': 'customer_info.GENDER', 'description': '基于性别划分客户群体，用于差异化营销和服务设计', 'segments': ['男性', '女性', '未提供'], 'type': 'category'}, {'field': 'customer_extend_info.EDUCATION', 'description': '按教育程度分类，反映客户知识水平与金融产品接受度的关系', 'segments': ['初中及以下', '高中/中专', '本科/大专', '硕士及以上'], 'type': 'category'}, {'field': 'customer_extend_info.OCCUPATION', 'description': '职业类型分类，帮助识别稳定收入来源客户及潜在高净值人群', 'segments': ['企业职员', '公务员/事业单位', '自由职业', '学生', '退休人员'], 'type': 'category'}, {'field': 'customer_complete_profile.ANNUAL_INCOME', 'description': '年收入四分位划分，识别客户支付能力和财富层级', 'segments': ['低收入(0-5万)', '中等收入(5-15万)', '较高收入(15-30万)', '高收入(30万以上)'], 'type': 'score_segment'}, {'field': 'customer_complete_profile.CREDIT_SCORE', 'description': '信用评分等级划分，评估客户信用风险水平', 'segments': ['差(<600)', '一般(600-649)', '良好(650-699)', '优秀(700-750)', '极佳(>750)'], 'type': 'score_segment'}, {'field': 'customer_monthly_deposit_change.NET_DEPOSIT_CHANGE', 'description': '月均存款净变动金额划分，识别资金流入流出趋势客户', 'segments': ['持续流失(<-1万)', '波动较小(-1万~1万)', '稳步增长(1-5万)', '大幅增加(>5万)'], 'type': 'range_segment'}, {'field': 'customer_transaction.TRANSACTION_FREQ', 'description': '交易频率四分位分类，衡量客户活跃度', 'segments': ['极低频(≤1次/月)', '低频(2-4次/月)', '中频(5-8次/月)', '高频(>8次/月)'], 'type': 'score_segment'}, {'field': 'customer_product_hold.HOLD_PRODUCT_COUNT', 'description': '持有金融产品数量分类，识别交叉销售潜力客户', 'segments': ['单一产品(1个)', '少量产品(2-3个)', '多产品(4-6个)', '全栈用户(≥7个)'], 'type': 'range_segment'}, {'field': 'customer_channel_preference.CHANNEL_ACTIVE_SCORE', 'description': '渠道活跃度评分划分，判断客户对数字化服务的依赖程度', 'segments': ['低活跃(<30分)', '中活跃(30-70分)', '高活跃(>70分)'], 'type': 'score_segment'}, {'field': 'customer_channel_preference.PREFERRED_CHANNEL', 'description': '客户首选服务渠道分类，优化渠道资源配置与用户体验', 'segments': ['手机银行', '网上银行', '线下网点', '电话银行', '自助终端'], 'type': 'category'}, {'field': 'customer_k_means.CLUSTER_LABEL', 'description': '基于K-means聚类结果标签，实现客户细分与精准营销', 'segments': ['高价值稳健型', '年轻成长型', '保守储蓄型', '负债活跃型', '低频沉睡型'], 'type': 'category'}, {'field': 'deposit_business.DEPOSIT_BALANCE', 'description': '定期存款余额等级划分，识别储蓄倾向强的客户', 'segments': ['无存款', '小额(0-5万)', '中额(5-20万)', '大额(20-100万)', '超大额(≥100万)'], 'type': 'range_segment'}, {'field': 'loan_business.LOAN_AMOUNT', 'description': '贷款总额分类，识别高负债客户与信贷需求旺盛群体', 'segments': ['无贷款', '小额(≤10万)', '中额(10-50万)', '大额(50-100万)', '巨额(≥100万)'], 'type': 'range_segment'}, {'field': 'loan_business.OVERDUE_RECORD', 'description': '逾期记录分类，评估客户还款行为风险', 'segments': ['无逾期', '轻度逾期(1-2次)', '中度逾期(3-5次)', '严重逾期(≥6次)'], 'type': 'category'}, {'field': 'marketing_campaign.RESPONSE_RATE', 'description': '客户对营销活动响应率划分，识别易触达客户群体', 'segments': ['从不响应', '低响应(<10%)', '中等响应(10%-30%)', '高响应(>30%)'], 'type': 'score_segment'}, {'field': 'org_region.REGION_LEVEL', 'description': '客户所属机构区域层级分类，支持区域性经营策略制定', 'segments': ['一线城市', '二线城市', '三线城市', '四线及以下', '农村地区'], 'type': 'category'}, {'field': 'finance_product_info.RISK_LEVEL', 'description': '客户持有理财产品的平均风险等级，判断风险偏好', 'segments': ['保守型(R1)', '稳健型(R2)', '平衡型(R3)', '进取型(R4)', '激进型(R5)'], 'type': 'category'}, {'field': 'product_concentration.CONCENTRATION_RATIO', 'description': '资产集中度（最大持仓占比）划分，评估客户投资分散性', 'segments': ['高度分散(<30%)', '较分散(30%-50%)', '一般(50%-70%)', '集中(70%-90%)', '极度集中(≥90%)'], 'type': 'range_segment'}, {'field': 'customer_complete_profile.CUSTOMER_LIFETIME', 'description': '客户开户至今的生命周期长度，识别忠诚客户', 'segments': ['新客户(≤1年)', '成长期(1-3年)', '成熟期(3-5年)', '长期客户(5-10年)', '超级忠诚(≥10年)'], 'type': 'time_segment'}, {'field': 'customer_transaction.AVG_TRANSACTION_AMOUNT', 'description': '单笔交易平均金额划分，识别大额交易客户', 'segments': ['小额(≤500元)', '中额(500-5000元)', '大额(5000-5万)', '超大额(≥5万)'], 'type': 'range_segment'}, {'field': 'customer_info.MARITAL_STATUS', 'description': '婚姻状况分类，关联家庭金融决策行为', 'segments': ['未婚', '已婚', '离异', '丧偶'], 'type': 'category'}, {'field': 'customer_extend_info.HOUSE_OWNERSHIP', 'description': '房产拥有情况分类，作为资产实力与贷款能力参考', 'segments': ['无房', '有房无贷', '有房有贷'], 'type': 'category'}, {'field': 'customer_extend_info.CAR_OWNERSHIP', 'description': '是否拥有汽车，辅助判断消费能力与车贷潜力', 'segments': ['无车', '有车无贷', '有车有贷'], 'type': 'category'}, {'field': 'product_info.PRODUCT_CATEGORY', 'description': '客户持有主产品类别分类，用于产品导向的客户分群', 'segments': ['储蓄类', '理财类', '信贷类', '保险类', '综合型'], 'type': 'category'}, {'field': 'generated_label_sqls.VALUE_SEGMENT', 'description': '通过SQL生成的客户价值分层标签，直接支持营销优先级排序', 'segments': ['高价值客户', '潜力客户', '普通客户', '低价值客户', '流失预警客户'], 'type': 'category'}, {'field': 'customer_k_means.RFM_COMBINE', 'description': '基于RFM模型整合的行为分群，体现客户最近交易、频率与价值', 'segments': ['重要价值客户', '潜力提升客户', '新客户', '流失风险客户', '低贡献客户'], 'type': 'category'}, {'field': 'loan_business.LOAN_TO_INCOME_RATIO', 'description': '贷款金额占年收入比例，衡量客户偿债压力', 'segments': ['无负债', '安全(<50%)', '警戒(50%-100%)', '高危(≥100%)'], 'type': 'range_segment'}, {'field': 'customer_complete_profile.NET_WORTH', 'description': '客户净资产水平划分，综合反映财务健康状况', 'segments': ['负资产', '低净值(0-10万)', '中净值(10-50万)', '高净值(50-200万)', '超高净值(≥200万)'], 'type': 'range_segment'}]
+2025-12-10 16:00:03,834 - __main__ - INFO - 根据画像种类生成SQL语句，共29种画像
+2025-12-10 16:00:10,425 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:10,426 - __main__ - INFO - 生成画像SQL成功: 根据客户出生年份划分代际群体，反映不同年代客户的金融行为偏好和生命周期阶段
+2025-12-10 16:00:10,426 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    BIRTH_DT, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN BIRTH_DT IS NULL THEN NULL
+        WHEN YEAR(CURDATE()) - YEAR(BIRTH_DT) < 24 THEN '00后(2000年后)'
+        WHEN YEAR(CURDATE()) - YEAR(BIRTH_DT) >= 24 AND YEAR(CURDATE()) - YEAR(BIRTH_DT) < 34 THEN '90后(1990-1999)'
+        WHEN YEAR(CURDATE()) - YEAR(BIRTH_DT) >= 34 AND YEAR(CURDATE()) - YEAR(BIRTH_DT) < 44 THEN '80后(1980-1989)'
+        WHEN YEAR(CURDATE()) - YEAR(BIRTH_DT) >= 44 AND YEAR(CURDATE()) - YEAR(BIRTH_DT) < 54 THEN '70后(1970-1979)'
+        ELSE '60后及以前(1969年前)'
+    END AS BIRTH_DT_time_segment
+FROM customer_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'BIRTH_DT_time_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN BIRTH_DT_time_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加/修改字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN BIRTH_DT_time_segment VARCHAR(50) COMMENT '根据客户出生年份划分代际群体，反映不同年代客户的行为偏好和生命周期阶段';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_info c ON p.CUST_NO = c.CUST_NO
+SET p.BIRTH_DT_time_segment = 
+    CASE 
+        WHEN c.BIRTH_DT IS NULL THEN NULL
+        WHEN YEAR(CURDATE()) - YEAR(c.BIRTH_DT) < 24 THEN '00后(2000年后)'
+        WHEN YEAR(CURDATE()) - YEAR(c.BIRTH_DT) >= 24 AND YEAR(CURDATE()) - YEAR(c.BIRTH_DT) < 34 THEN '90后(1990-1999)'
+        WHEN YEAR(CURDATE()) - YEAR(c.BIRTH_DT) >= 34 AND YEAR(CURDATE()) - YEAR(c.BIRTH_DT) < 44 THEN '80后(1980-1989)'
+        WHEN YEAR(CURDATE()) - YEAR(c.BIRTH_DT) >= 44 AND YEAR(CURDATE()) - YEAR(c.BIRTH_DT) < 54 THEN '70后(1970-1979)'
+        ELSE '60后及以前(1969年前)'
+    END;
+2025-12-10 16:00:14,117 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:14,119 - __main__ - INFO - 生成画像SQL成功: 基于性别划分客户群体，用于差异化营销和服务设计
+2025-12-10 16:00:14,119 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    gender, 
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN gender IS NULL THEN '未提供'
+        WHEN gender = 'M' THEN '男性'
+        WHEN gender = 'F' THEN '女性'
+        ELSE '未提供'
+    END AS gender_category_segment
+FROM customer_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'gender_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN gender_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN gender_category_segment VARCHAR(50) COMMENT '基于性别划分客户群体，用于差异化营销和服务设计';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_info c ON p.CUST_NO = c.CUST_NO
+SET p.gender_category_segment = 
+    CASE 
+        WHEN c.gender IS NULL THEN '未提供'
+        WHEN c.gender = 'M' THEN '男性'
+        WHEN c.gender = 'F' THEN '女性'
+        ELSE '未提供'
+    END;
+2025-12-10 16:00:19,156 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:19,160 - __main__ - INFO - 生成画像SQL成功: 按教育程度分类，反映客户知识水平与金融产品接受度的关系
+2025-12-10 16:00:19,161 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    customer_extend_info.EDUCATION,
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN customer_extend_info.EDUCATION IS NULL THEN NULL
+        WHEN customer_extend_info.EDUCATION IN ('初中及以下', '小学') THEN '初中小于等于'
+        WHEN customer_extend_info.EDUCATION IN ('高中', '中专') THEN '高中/中专'
+        WHEN customer_extend_info.EDUCATION IN ('本科', '大专') THEN '本科/大专'
+        WHEN customer_extend_info.EDUCATION IN ('硕士', '博士', '研究生') THEN '硕士及以上'
+        ELSE '未知教育程度'
+    END AS EDUCATION_category_segment
+FROM customer_extend_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'EDUCATION_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN EDUCATION_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN EDUCATION_category_segment VARCHAR(50) COMMENT '按教育程度分类，反映客户知识水平与金融产品接受度的关系';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_extend_info c ON p.CUST_NO = c.CUST_NO
+SET p.EDUCATION_category_segment = 
+    CASE 
+        WHEN c.EDUCATION IS NULL THEN NULL
+        WHEN c.EDUCATION IN ('初中及以下', '小学') THEN '初中小于等于'
+        WHEN c.EDUCATION IN ('高中', '中专') THEN '高中/中专'
+        WHEN c.EDUCATION IN ('本科', '大专') THEN '本科/大专'
+        WHEN c.EDUCATION IN ('硕士', '博士', '研究生') THEN '硕士及以上'
+        ELSE '未知教育程度'
+    END;
+2025-12-10 16:00:24,135 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:24,136 - __main__ - INFO - 生成画像SQL成功: 职业类型分类，帮助识别稳定收入来源客户及潜在高净值人群
+2025-12-10 16:00:24,136 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    customer_extend_info.OCCUPATION,
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN customer_extend_info.OCCUPATION IS NULL THEN NULL
+        WHEN customer_extend_info.OCCUPATION = '企业职工' THEN '企业职工'
+        WHEN customer_extend_info.OCCUPATION = '公务员/事业单位' THEN '公务员/事业单位'
+        WHEN customer_extend_info.OCCUPATION = '自由职业' THEN '自由职业'
+        WHEN customer_extend_info.OCCUPATION = '学生' THEN '学生'
+        WHEN customer_extend_info.OCCUPATION = '退休人员' THEN '退休人员'
+        ELSE '其他'
+    END AS customer_extend_info_category_segment
+FROM customer_extend_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'customer_extend_info_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN customer_extend_info_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN customer_extend_info_category_segment VARCHAR(50) COMMENT '职业类型分类，帮助识别稳定收入来源客户及潜在高净值人群';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_extend_info c ON p.CUST_NO = c.CUST_NO
+SET p.customer_extend_info_category_segment = 
+    CASE 
+        WHEN c.OCCUPATION IS NULL THEN NULL
+        WHEN c.OCCUPATION = '企业职工' THEN '企业职工'
+        WHEN c.OCCUPATION = '公务员/事业单位' THEN '公务员/事业单位'
+        WHEN c.OCCUPATION = '自由职业' THEN '自由职业'
+        WHEN c.OCCUPATION = '学生' THEN '学生'
+        WHEN c.OCCUPATION = '退休人员' THEN '退休人员'
+        ELSE '其他'
+    END;
+2025-12-10 16:00:29,510 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:29,514 - __main__ - INFO - 生成画像SQL成功: 年收入四分位划分，识别客户支付能力和财富层级
+2025-12-10 16:00:29,515 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    ANNUAL_INCOME, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN ANNUAL_INCOME IS NULL THEN NULL
+        WHEN ANNUAL_INCOME >= 0 AND ANNUAL_INCOME < 50000 THEN '低收入(0-5万)'
+        WHEN ANNUAL_INCOME >= 50000 AND ANNUAL_INCOME < 150000 THEN '中等收入(5-15万)'
+        WHEN ANNUAL_INCOME >= 150000 AND ANNUAL_INCOME < 300000 THEN '较高收入(15-30万)'
+        ELSE '高收入(30万以上)'
+    END AS ANNUAL_INCOME_score_segment
+FROM customer_complete_profile;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'ANNUAL_INCOME_score_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN ANNUAL_INCOME_score_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加/修改字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN ANNUAL_INCOME_score_segment VARCHAR(50) COMMENT '年收入四分位划分，识别客户支付能力和财富层级';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_complete_profile c ON p.CUST_NO = c.CUST_NO
+SET p.ANNUAL_INCOME_score_segment = 
+    CASE 
+        WHEN c.ANNUAL_INCOME IS NULL THEN NULL
+        WHEN c.ANNUAL_INCOME >= 0 AND c.ANNUAL_INCOME < 50000 THEN '低收入(0-5万)'
+        WHEN c.ANNUAL_INCOME >= 50000 AND c.ANNUAL_INCOME < 150000 THEN '中等收入(5-15万)'
+        WHEN c.ANNUAL_INCOME >= 150000 AND c.ANNUAL_INCOME < 300000 THEN '较高收入(15-30万)'
+        ELSE '高收入(30万以上)'
+    END;
+2025-12-10 16:00:36,251 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:36,255 - __main__ - INFO - 生成画像SQL成功: 信用评分等级划分，评估客户信用风险水平
+2025-12-10 16:00:36,256 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    CREDIT_SCORE,
+    -- 画像分类字段（信用评分分段，左闭右开范围，处理NULL）
+    CASE 
+        WHEN CREDIT_SCORE IS NULL THEN NULL
+        WHEN CREDIT_SCORE < 600 THEN '差(<600)'
+        WHEN CREDIT_SCORE >= 600 AND CREDIT_SCORE < 650 THEN '一般(600-649)'
+        WHEN CREDIT_SCORE >= 650 AND CREDIT_SCORE < 700 THEN '良好(650-699)'
+        WHEN CREDIT_SCORE >= 700 AND CREDIT_SCORE < 750 THEN '优秀(700-750)'
+        ELSE '极佳(>750)'
+    END AS CREDIT_SCORE_score_segment
+FROM customer_complete_profile;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'CREDIT_SCORE_score_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN CREDIT_SCORE_score_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN CREDIT_SCORE_score_segment VARCHAR(50) COMMENT '信用评分等级划分，评估客户信用风险水平';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_complete_profile c ON p.CUST_NO = c.CUST_NO
+SET p.CREDIT_SCORE_score_segment = 
+    CASE 
+        WHEN c.CREDIT_SCORE IS NULL THEN NULL
+        WHEN c.CREDIT_SCORE < 600 THEN '差(<600)'
+        WHEN c.CREDIT_SCORE >= 600 AND c.CREDIT_SCORE < 650 THEN '一般(600-649)'
+        WHEN c.CREDIT_SCORE >= 650 AND c.CREDIT_SCORE < 700 THEN '良好(650-699)'
+        WHEN c.CREDIT_SCORE >= 700 AND c.CREDIT_SCORE < 750 THEN '优秀(700-750)'
+        ELSE '极佳(>750)'
+    END;
+2025-12-10 16:00:41,467 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:41,471 - __main__ - INFO - 生成画像SQL成功: 月均存款净变动金额划分，识别资金流入流出趋势客户
+2025-12-10 16:00:41,472 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    NET_DEPOSIT_CHANGE, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN NET_DEPOSIT_CHANGE IS NULL THEN NULL
+        WHEN NET_DEPOSIT_CHANGE < -10000 THEN '持续流失(<-1万)'
+        WHEN NET_DEPOSIT_CHANGE >= -10000 AND NET_DEPOSIT_CHANGE < 10000 THEN '波动较小(-1万~1万)'
+        WHEN NET_DEPOSIT_CHANGE >= 10000 AND NET_DEPOSIT_CHANGE < 50000 THEN '稳步增长(1-5万)'
+        ELSE '大幅增加(>5万)'
+    END AS NET_DEPOSIT_CHANGE_range_segment
+FROM customer_monthly_deposit_change;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'NET_DEPOSIT_CHANGE_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN NET_DEPOSIT_CHANGE_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN NET_DEPOSIT_CHANGE_range_segment VARCHAR(50) COMMENT '月均存款净变动金额划分，识别资金流入流出趋势客户';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_monthly_deposit_change c ON p.CUST_NO = c.CUST_NO
+SET p.NET_DEPOSIT_CHANGE_range_segment = 
+    CASE 
+        WHEN c.NET_DEPOSIT_CHANGE IS NULL THEN NULL
+        WHEN c.NET_DEPOSIT_CHANGE < -10000 THEN '持续流失(<-1万)'
+        WHEN c.NET_DEPOSIT_CHANGE >= -10000 AND c.NET_DEPOSIT_CHANGE < 10000 THEN '波动较小(-1万~1万)'
+        WHEN c.NET_DEPOSIT_CHANGE >= 10000 AND c.NET_DEPOSIT_CHANGE < 50000 THEN '稳步增长(1-5万)'
+        ELSE '大幅增加(>5万)'
+    END;
+2025-12-10 16:00:46,172 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:46,173 - __main__ - INFO - 生成画像SQL成功: 交易频率四分位分类，衡量客户活跃度
+2025-12-10 16:00:46,173 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    TRANSACTION_FREQ, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN TRANSACTION_FREQ IS NULL THEN NULL
+        WHEN TRANSACTION_FREQ <= 1 THEN '极低频(≤1次/月)'
+        WHEN TRANSACTION_FREQ > 1 AND TRANSACTION_FREQ <= 4 THEN '低频(2-4次/月)'
+        WHEN TRANSACTION_FREQ > 4 AND TRANSACTION_FREQ <= 8 THEN '中频(5-8次/月)'
+        ELSE '高频(>8次/月)'
+    END AS TRANSACTION_FREQ_score_segment
+FROM customer_transaction;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'TRANSACTION_FREQ_score_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN TRANSACTION_FREQ_score_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN TRANSACTION_FREQ_score_segment VARCHAR(50) COMMENT '交易频率四分位分类，衡量客户活跃度';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_transaction c ON p.CUST_NO = c.CUST_NO
+SET p.TRANSACTION_FREQ_score_segment = 
+    CASE 
+        WHEN c.TRANSACTION_FREQ IS NULL THEN NULL
+        WHEN c.TRANSACTION_FREQ <= 1 THEN '极低频(≤1次/月)'
+        WHEN c.TRANSACTION_FREQ > 1 AND c.TRANSACTION_FREQ <= 4 THEN '低频(2-4次/月)'
+        WHEN c.TRANSACTION_FREQ > 4 AND c.TRANSACTION_FREQ <= 8 THEN '中频(5-8次/月)'
+        ELSE '高频(>8次/月)'
+    END;
+2025-12-10 16:00:50,894 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:50,897 - __main__ - INFO - 生成画像SQL成功: 持有金融产品数量分类，识别交叉销售潜力客户
+2025-12-10 16:00:50,899 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    HOLD_PRODUCT_COUNT, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN HOLD_PRODUCT_COUNT IS NULL THEN NULL
+        WHEN HOLD_PRODUCT_COUNT = 1 THEN '单一产品(1个)'
+        WHEN HOLD_PRODUCT_COUNT >= 2 AND HOLD_PRODUCT_COUNT <= 3 THEN '少量产品(2-3个)'
+        WHEN HOLD_PRODUCT_COUNT >= 4 AND HOLD_PRODUCT_COUNT <= 6 THEN '多产品(4-6个)'
+        ELSE '全栈用户(>=7个)'
+    END AS HOLD_PRODUCT_COUNT_range_segment
+FROM customer_product_hold;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'HOLD_PRODUCT_COUNT_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN HOLD_PRODUCT_COUNT_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN HOLD_PRODUCT_COUNT_range_segment VARCHAR(50) COMMENT '持有金融产品数量分类，识别交叉销售潜力客户';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_product_hold c ON p.CUST_NO = c.CUST_NO
+SET p.HOLD_PRODUCT_COUNT_range_segment = 
+    CASE 
+        WHEN c.HOLD_PRODUCT_COUNT IS NULL THEN NULL
+        WHEN c.HOLD_PRODUCT_COUNT = 1 THEN '单一产品(1个)'
+        WHEN c.HOLD_PRODUCT_COUNT >= 2 AND c.HOLD_PRODUCT_COUNT <= 3 THEN '少量产品(2-3个)'
+        WHEN c.HOLD_PRODUCT_COUNT >= 4 AND c.HOLD_PRODUCT_COUNT <= 6 THEN '多产品(4-6个)'
+        ELSE '全栈用户(>=7个)'
+    END;
+2025-12-10 16:00:56,215 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:00:56,219 - __main__ - INFO - 生成画像SQL成功: 渠道活跃度评分划分，判断客户对数字化服务的依赖程度
+2025-12-10 16:00:56,220 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    CHANNEL_ACTIVE_SCORE, 
+    -- 画像分类字段（使用NTILE分组，处理NULL）
+    CASE 
+        WHEN CHANNEL_ACTIVE_SCORE IS NULL THEN NULL
+        WHEN score_group = 1 THEN '低活跃(<30分)'
+        WHEN score_group = 2 THEN '中活跃(30-70分)'
+        ELSE '高活跃(>70分)'
+    END AS CHANNEL_ACTIVE_SCORE_score_segment
+FROM (
+    SELECT 
+        CUST_NO, 
+        CHANNEL_ACTIVE_SCORE,
+        NTILE(3) OVER (ORDER BY CHANNEL_ACTIVE_SCORE) AS score_group
+    FROM customer_channel_preference
+    WHERE CHANNEL_ACTIVE_SCORE IS NOT NULL
+) AS grouped_data;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'CHANNEL_ACTIVE_SCORE_score_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN CHANNEL_ACTIVE_SCORE_score_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN CHANNEL_ACTIVE_SCORE_score_segment VARCHAR(50) COMMENT '渠道活跃度评分划分，判断客户对数字化服务的依赖程度，分为低活跃(<30分)、中活跃(30-70分)、高活跃(>70分)';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN (
+    SELECT 
+        CUST_NO, 
+        CASE 
+            WHEN score_group = 1 THEN '低活跃(<30分)'
+            WHEN score_group = 2 THEN '中活跃(30-70分)'
+            ELSE '高活跃(>70分)'
+        END AS CHANNEL_ACTIVE_SCORE_segment
+    FROM (
+        SELECT 
+            CUST_NO, 
+            NTILE(3) OVER (ORDER BY CHANNEL_ACTIVE_SCORE) AS score_group
+        FROM customer_channel_preference
+        WHERE CHANNEL_ACTIVE_SCORE IS NOT NULL
+    ) AS grouped_data
+) AS s ON p.CUST_NO = s.CUST_NO
+SET p.CHANNEL_ACTIVE_SCORE_score_segment = s.CHANNEL_ACTIVE_SCORE_segment;
+2025-12-10 16:01:00,605 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:00,607 - __main__ - INFO - 生成画像SQL成功: 客户首选服务渠道分类，优化渠道资源配置与用户体验
+2025-12-10 16:01:00,607 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    PREFERRED_CHANNEL,
+    -- 画像分类字段（分类型字段，直接映射）
+    CASE 
+        WHEN PREFERRED_CHANNEL IS NULL THEN NULL
+        WHEN PREFERRED_CHANNEL = '手机银行' THEN '手机银行'
+        WHEN PREFERRED_CHANNEL = '网上银行' THEN '网上银行'
+        WHEN PREFERRED_CHANNEL = '线下网点' THEN '线下网点'
+        WHEN PREFERRED_CHANNEL = '电话银行' THEN '电话银行'
+        WHEN PREFERRED_CHANNEL = '自助终端' THEN '自助终端'
+        ELSE '其他'
+    END AS customer_channel_preference_category_segment
+FROM customer_channel_preference;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'customer_channel_preference_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN customer_channel_preference_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN customer_channel_preference_category_segment VARCHAR(50) COMMENT '客户首选服务渠道分类，优化渠道资源配置与用户体验';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_channel_preference c ON p.CUST_NO = c.CUST_NO
+SET p.customer_channel_preference_category_segment = 
+    CASE 
+        WHEN c.PREFERRED_CHANNEL IS NULL THEN NULL
+        WHEN c.PREFERRED_CHANNEL = '手机银行' THEN '手机银行'
+        WHEN c.PREFERRED_CHANNEL = '网上银行' THEN '网上银行'
+        WHEN c.PREFERRED_CHANNEL = '线下网点' THEN '线下网点'
+        WHEN c.PREFERRED_CHANNEL = '电话银行' THEN '电话银行'
+        WHEN c.PREFERRED_CHANNEL = '自助终端' THEN '自助终端'
+        ELSE '其他'
+    END;
+2025-12-10 16:01:05,359 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:05,363 - __main__ - INFO - 生成画像SQL成功: 基于K-means聚类结果标签，实现客户细分与精准营销
+2025-12-10 16:01:05,365 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    CLUSTER_LABEL,
+    -- 画像分类字段（分类型字段，直接映射）
+    CASE 
+        WHEN CLUSTER_LABEL IS NULL THEN NULL
+        WHEN CLUSTER_LABEL = 0 THEN '高价值稳健型'
+        WHEN CLUSTER_LABEL = 1 THEN '年轻成长型'
+        WHEN CLUSTER_LABEL = 2 THEN '保守储蓄型'
+        WHEN CLUSTER_LABEL = 3 THEN '负压活跃型'
+        WHEN CLUSTER_LABEL = 4 THEN '低频沉睡型'
+    END AS customer_k_means_category_segment
+FROM customer_k_means;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'customer_k_means_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN customer_k_means_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN customer_k_means_category_segment VARCHAR(50) COMMENT '基于K-means聚类结果标签，实现客户细分与精准营销';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_k_means c ON p.CUST_NO = c.CUST_NO
+SET p.customer_k_means_category_segment = 
+    CASE 
+        WHEN c.CLUSTER_LABEL IS NULL THEN NULL
+        WHEN c.CLUSTER_LABEL = 0 THEN '高价值稳健型'
+        WHEN c.CLUSTER_LABEL = 1 THEN '年轻成长型'
+        WHEN c.CLUSTER_LABEL = 2 THEN '保守储蓄型'
+        WHEN c.CLUSTER_LABEL = 3 THEN '负压活跃型'
+        WHEN c.CLUSTER_LABEL = 4 THEN '低频沉睡型'
+    END;
+2025-12-10 16:01:11,043 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:11,047 - __main__ - INFO - 生成画像SQL成功: 定期存款余额等级划分，识别储蓄倾向强的客户
+2025-12-10 16:01:11,049 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    DEPOSIT_BALANCE, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN DEPOSIT_BALANCE IS NULL THEN NULL
+        WHEN DEPOSIT_BALANCE = 0 THEN '无存款'
+        WHEN DEPOSIT_BALANCE > 0 AND DEPOSIT_BALANCE <= 50000 THEN '小额(0-5万)'
+        WHEN DEPOSIT_BALANCE > 50000 AND DEPOSIT_BALANCE <= 200000 THEN '中额(5-20万)'
+        WHEN DEPOSIT_BALANCE > 200000 AND DEPOSIT_BALANCE <= 1000000 THEN '大额(20-100万)'
+        ELSE '超大额(>=100万)'
+    END AS deposit_business_DEPOSIT_BALANCE_range_segment
+FROM deposit_business;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'deposit_business_DEPOSIT_BALANCE_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN deposit_business_DEPOSIT_BALANCE_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN deposit_business_DEPOSIT_BALANCE_range_segment VARCHAR(50) COMMENT '定期存款余额等级划分，识别储蓄倾向强的客户';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN deposit_business d ON p.CUST_NO = d.CUST_NO
+SET p.deposit_business_DEPOSIT_BALANCE_range_segment = 
+    CASE 
+        WHEN d.DEPOSIT_BALANCE IS NULL THEN NULL
+        WHEN d.DEPOSIT_BALANCE = 0 THEN '无存款'
+        WHEN d.DEPOSIT_BALANCE > 0 AND d.DEPOSIT_BALANCE <= 50000 THEN '小额(0-5万)'
+        WHEN d.DEPOSIT_BALANCE > 50000 AND d.DEPOSIT_BALANCE <= 200000 THEN '中额(5-20万)'
+        WHEN d.DEPOSIT_BALANCE > 200000 AND d.DEPOSIT_BALANCE <= 1000000 THEN '大额(20-100万)'
+        ELSE '超大额(>=100万)'
+    END;
+2025-12-10 16:01:16,517 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:16,521 - __main__ - INFO - 生成画像SQL成功: 贷款总额分类，识别高负债客户与信贷需求旺盛群体
+2025-12-10 16:01:16,522 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    LOAN_AMOUNT, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN LOAN_AMOUNT IS NULL THEN NULL
+        WHEN LOAN_AMOUNT = 0 THEN '无贷款'
+        WHEN LOAN_AMOUNT <= 100000 THEN '小额(≤10万)'
+        WHEN LOAN_AMOUNT > 100000 AND LOAN_AMOUNT <= 500000 THEN '中额(10-50万)'
+        WHEN LOAN_AMOUNT > 500000 AND LOAN_AMOUNT <= 1000000 THEN '大额(50-100万)'
+        ELSE '巨额(≥100万)'
+    END AS loan_business_range_segment
+FROM loan_business;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'loan_business_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN loan_business_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN loan_business_range_segment VARCHAR(50) COMMENT '贷款总额分类，识别高压催客户与信用需求强群体';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN loan_business c ON p.CUST_NO = c.CUST_NO
+SET p.loan_business_range_segment = 
+    CASE 
+        WHEN c.LOAN_AMOUNT IS NULL THEN NULL
+        WHEN c.LOAN_AMOUNT = 0 THEN '无贷款'
+        WHEN c.LOAN_AMOUNT <= 100000 THEN '小额(≤10万)'
+        WHEN c.LOAN_AMOUNT > 100000 AND c.LOAN_AMOUNT <= 500000 THEN '中额(10-50万)'
+        WHEN c.LOAN_AMOUNT > 500000 AND c.LOAN_AMOUNT <= 1000000 THEN '大额(50-100万)'
+        ELSE '巨额(≥100万)'
+    END;
+2025-12-10 16:01:21,488 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:21,490 - __main__ - INFO - 生成画像SQL成功: 逾期记录分类，评估客户还款行为风险
+2025-12-10 16:01:21,490 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    -- 画像分类字段（分类型，处理NULL）
+    CASE 
+        WHEN loan_business.OVERDUE_RECORD IS NULL THEN NULL
+        WHEN loan_business.OVERDUE_RECORD = '无逾期' THEN '无逾期'
+        WHEN loan_business.OVERDUE_RECORD = '轻度逾期(1-2次)' THEN '轻度逾期(1-2次)'
+        WHEN loan_business.OVERDUE_RECORD = '中度逾期(3-5次)' THEN '中度逾期(3-5次)'
+        WHEN loan_business.OVERDUE_RECORD = '严重逾期(≥6次)' THEN '严重逾期(≥6次)'
+        ELSE NULL
+    END AS loan_business_category_segment
+FROM loan_business;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'loan_business_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN loan_business_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN loan_business_category_segment VARCHAR(50) COMMENT '逾期记录分类，评估客户还款行为风险';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN loan_business l ON p.CUST_NO = l.CUST_NO
+SET p.loan_business_category_segment = 
+    CASE 
+        WHEN l.OVERDUE_RECORD IS NULL THEN NULL
+        WHEN l.OVERDUE_RECORD = '无逾期' THEN '无逾期'
+        WHEN l.OVERDUE_RECORD = '轻度逾期(1-2次)' THEN '轻度逾期(1-2次)'
+        WHEN l.OVERDUE_RECORD = '中度逾期(3-5次)' THEN '中度逾期(3-5次)'
+        WHEN l.OVERDUE_RECORD = '严重逾期(≥6次)' THEN '严重逾期(≥6次)'
+        ELSE NULL
+    END;
+2025-12-10 16:01:27,970 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:27,972 - __main__ - INFO - 生成画像SQL成功: 客户对营销活动响应率划分，识别易触达客户群体
+2025-12-10 16:01:27,972 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    RESPONSE_RATE, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN RESPONSE_RATE IS NULL THEN NULL
+        WHEN RESPONSE_RATE = 0 THEN '从不响应'
+        WHEN RESPONSE_RATE > 0 AND RESPONSE_RATE < 0.1 THEN '低响应(<10%)'
+        WHEN RESPONSE_RATE >= 0.1 AND RESPONSE_RATE <= 0.3 THEN '中等响应(10%-30%)'
+        ELSE '高响应(>30%)'
+    END AS RESPONSE_RATE_score_segment
+FROM marketing_campaign;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'RESPONSE_RATE_score_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN RESPONSE_RATE_score_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加/修改字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN RESPONSE_RATE_score_segment VARCHAR(50) COMMENT '客户对营销活动响应率划分，识别易触达客户群体';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN marketing_campaign c ON p.CUST_NO = c.CUST_NO
+SET p.RESPONSE_RATE_score_segment = 
+    CASE 
+        WHEN c.RESPONSE_RATE IS NULL THEN NULL
+        WHEN c.RESPONSE_RATE = 0 THEN '从不响应'
+        WHEN c.RESPONSE_RATE > 0 AND c.RESPONSE_RATE < 0.1 THEN '低响应(<10%)'
+        WHEN c.RESPONSE_RATE >= 0.1 AND c.RESPONSE_RATE <= 0.3 THEN '中等响应(10%-30%)'
+        ELSE '高响应(>30%)'
+    END;
+2025-12-10 16:01:32,810 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:32,811 - __main__ - INFO - 生成画像SQL成功: 客户所属机构区域层级分类，支持区域性经营策略制定
+2025-12-10 16:01:32,812 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    org_region.REGION_LEVEL,
+    -- 画像分类字段（分类型字段，直接映射）
+    CASE 
+        WHEN org_region.REGION_LEVEL IS NULL THEN NULL
+        WHEN org_region.REGION_LEVEL = '一线城市' THEN '一线城市'
+        WHEN org_region.REGION_LEVEL = '二线城市' THEN '二线城市'
+        WHEN org_region.REGION_LEVEL = '三线城市' THEN '三线城市'
+        WHEN org_region.REGION_LEVEL = '四线及以下' THEN '四线及以下'
+        WHEN org_region.REGION_LEVEL = '农村地区' THEN '农村地区'
+    END AS org_region_category_segment
+FROM org_region;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'org_region_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN org_region_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN org_region_category_segment VARCHAR(50) COMMENT '客户所属机构区域级别分类，支持区域性经营策略制定';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN org_region r ON p.CUST_NO = r.CUST_NO
+SET p.org_region_category_segment = 
+    CASE 
+        WHEN r.REGION_LEVEL IS NULL THEN NULL
+        WHEN r.REGION_LEVEL = '一线城市' THEN '一线城市'
+        WHEN r.REGION_LEVEL = '二线城市' THEN '二线城市'
+        WHEN r.REGION_LEVEL = '三线城市' THEN '三线城市'
+        WHEN r.REGION_LEVEL = '四线及以下' THEN '四线及以下'
+        WHEN r.REGION_LEVEL = '农村地区' THEN '农村地区'
+    END;
+2025-12-10 16:01:38,029 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:38,033 - __main__ - INFO - 生成画像SQL成功: 客户持有理财产品的平均风险等级，判断风险偏好
+2025-12-10 16:01:38,035 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    RISK_LEVEL, 
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN RISK_LEVEL IS NULL THEN NULL
+        WHEN RISK_LEVEL = 'R1' THEN '保守型(R1)'
+        WHEN RISK_LEVEL = 'R2' THEN '稳健型(R2)'
+        WHEN RISK_LEVEL = 'R3' THEN '平衡型(R3)'
+        WHEN RISK_LEVEL = 'R4' THEN '进取型(R4)'
+        WHEN RISK_LEVEL = 'R5' THEN '激进型(R5)'
+        ELSE NULL
+    END AS finance_product_info_category_segment
+FROM finance_product_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'finance_product_info_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN finance_product_info_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN finance_product_info_category_segment VARCHAR(50) COMMENT '客户持有理财产品平均风险等级，判断风险偏好，分为保守型(R1)、稳健型(R2)、平衡型(R3)、进取型(R4)、激进型(R5)';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN finance_product_info c ON p.CUST_NO = c.CUST_NO
+SET p.finance_product_info_category_segment = 
+    CASE 
+        WHEN c.RISK_LEVEL IS NULL THEN NULL
+        WHEN c.RISK_LEVEL = 'R1' THEN '保守型(R1)'
+        WHEN c.RISK_LEVEL = 'R2' THEN '稳健型(R2)'
+        WHEN c.RISK_LEVEL = 'R3' THEN '平衡型(R3)'
+        WHEN c.RISK_LEVEL = 'R4' THEN '进取型(R4)'
+        WHEN c.RISK_LEVEL = 'R5' THEN '激进型(R5)'
+        ELSE NULL
+    END;
+2025-12-10 16:01:43,567 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:43,571 - __main__ - INFO - 生成画像SQL成功: 资产集中度（最大持仓占比）划分，评估客户投资分散性
+2025-12-10 16:01:43,572 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    product_concentration.CONCENTRATION_RATIO, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN product_concentration.CONCENTRATION_RATIO IS NULL THEN NULL
+        WHEN product_concentration.CONCENTRATION_RATIO < 0.3 THEN '高度分散(<30%)'
+        WHEN product_concentration.CONCENTRATION_RATIO >= 0.3 AND product_concentration.CONCENTRATION_RATIO < 0.5 THEN '较分散(30%-50%)'
+        WHEN product_concentration.CONCENTRATION_RATIO >= 0.5 AND product_concentration.CONCENTRATION_RATIO < 0.7 THEN '一般(50%-70%)'
+        WHEN product_concentration.CONCENTRATION_RATIO >= 0.7 AND product_concentration.CONCENTRATION_RATIO < 0.9 THEN '集中(70%-90%)'
+        ELSE '极度集中(>=90%)'
+    END AS product_concentration_range_segment
+FROM product_concentration;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'product_concentration_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN product_concentration_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN product_concentration_range_segment VARCHAR(50) COMMENT '资产集中度（最大持仓占比）划分，评估客户投资分散性';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN product_concentration c ON p.CUST_NO = c.CUST_NO
+SET p.product_concentration_range_segment = 
+    CASE 
+        WHEN c.CONCENTRATION_RATIO IS NULL THEN NULL
+        WHEN c.CONCENTRATION_RATIO < 0.3 THEN '高度分散(<30%)'
+        WHEN c.CONCENTRATION_RATIO >= 0.3 AND c.CONCENTRATION_RATIO < 0.5 THEN '较分散(30%-50%)'
+        WHEN c.CONCENTRATION_RATIO >= 0.5 AND c.CONCENTRATION_RATIO < 0.7 THEN '一般(50%-70%)'
+        WHEN c.CONCENTRATION_RATIO >= 0.7 AND c.CONCENTRATION_RATIO < 0.9 THEN '集中(70%-90%)'
+        ELSE '极度集中(>=90%)'
+    END;
+2025-12-10 16:01:48,997 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:48,998 - __main__ - INFO - 生成画像SQL成功: 客户开户至今的生命周期长度，识别忠诚客户
+2025-12-10 16:01:48,998 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    CUSTOMER_LIFETIME,
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN CUSTOMER_LIFETIME IS NULL THEN NULL
+        WHEN CUSTOMER_LIFETIME <= 1 THEN '新客户(≤1年)'
+        WHEN CUSTOMER_LIFETIME > 1 AND CUSTOMER_LIFETIME <= 3 THEN '成长期(1-3年)'
+        WHEN CUSTOMER_LIFETIME > 3 AND CUSTOMER_LIFETIME <= 5 THEN '成熟期(3-5年)'
+        WHEN CUSTOMER_LIFETIME > 5 AND CUSTOMER_LIFETIME <= 10 THEN '长期客户(5-10年)'
+        ELSE '超级忠诚(≥10年)'
+    END AS CUSTOMER_LIFETIME_time_segment
+FROM customer_complete_profile;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'CUSTOMER_LIFETIME_time_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN CUSTOMER_LIFETIME_time_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN CUSTOMER_LIFETIME_time_segment VARCHAR(50) COMMENT '客户开户至今的生命周期长度，识别忠诚客户';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_complete_profile c ON p.CUST_NO = c.CUST_NO
+SET p.CUSTOMER_LIFETIME_time_segment = 
+    CASE 
+        WHEN c.CUSTOMER_LIFETIME IS NULL THEN NULL
+        WHEN c.CUSTOMER_LIFETIME <= 1 THEN '新客户(≤1年)'
+        WHEN c.CUSTOMER_LIFETIME > 1 AND c.CUSTOMER_LIFETIME <= 3 THEN '成长期(1-3年)'
+        WHEN c.CUSTOMER_LIFETIME > 3 AND c.CUSTOMER_LIFETIME <= 5 THEN '成熟期(3-5年)'
+        WHEN c.CUSTOMER_LIFETIME > 5 AND c.CUSTOMER_LIFETIME <= 10 THEN '长期客户(5-10年)'
+        ELSE '超级忠诚(≥10年)'
+    END;
+2025-12-10 16:01:54,625 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:54,628 - __main__ - INFO - 生成画像SQL成功: 单笔交易平均金额划分，识别大额交易客户
+2025-12-10 16:01:54,629 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    AVG_TRANSACTION_AMOUNT, 
+    -- 画像分类字段（左闭右开范围，处理NULL）
+    CASE 
+        WHEN AVG_TRANSACTION_AMOUNT IS NULL THEN NULL
+        WHEN AVG_TRANSACTION_AMOUNT <= 500 THEN '小额(≤500元)'
+        WHEN AVG_TRANSACTION_AMOUNT > 500 AND AVG_TRANSACTION_AMOUNT <= 5000 THEN '中额(500-5000元)'
+        WHEN AVG_TRANSACTION_AMOUNT > 5000 AND AVG_TRANSACTION_AMOUNT <= 50000 THEN '大额(5000-5万)'
+        ELSE '超大额(≥5万)'
+    END AS AVG_TRANSACTION_AMOUNT_range_segment
+FROM customer_transaction;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'AVG_TRANSACTION_AMOUNT_range_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN AVG_TRANSACTION_AMOUNT_range_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN AVG_TRANSACTION_AMOUNT_range_segment VARCHAR(50) COMMENT '单笔交易平均金额划分，识别大额交易客户，分为小额(≤500元)、中额(500-5000元)、大额(5000-5万)、超大额(≥5万)';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_transaction c ON p.CUST_NO = c.CUST_NO
+SET p.AVG_TRANSACTION_AMOUNT_range_segment = 
+    CASE 
+        WHEN c.AVG_TRANSACTION_AMOUNT IS NULL THEN NULL
+        WHEN c.AVG_TRANSACTION_AMOUNT <= 500 THEN '小额(≤500元)'
+        WHEN c.AVG_TRANSACTION_AMOUNT > 500 AND c.AVG_TRANSACTION_AMOUNT <= 5000 THEN '中额(500-5000元)'
+        WHEN c.AVG_TRANSACTION_AMOUNT > 5000 AND c.AVG_TRANSACTION_AMOUNT <= 50000 THEN '大额(5000-5万)'
+        ELSE '超大额(≥5万)'
+    END;
+2025-12-10 16:01:58,958 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:01:58,959 - __main__ - INFO - 生成画像SQL成功: 婚姻状况分类，关联家庭金融决策行为
+2025-12-10 16:01:58,960 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    MARITAL_STATUS, 
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN MARITAL_STATUS IS NULL THEN NULL
+        WHEN MARITAL_STATUS = '未婚' THEN '未婚'
+        WHEN MARITAL_STATUS = '已婚' THEN '已婚'
+        WHEN MARITAL_STATUS = '离异' THEN '离异'
+        WHEN MARITAL_STATUS = '丧偶' THEN '丧偶'
+        ELSE '未知'
+    END AS MARITAL_STATUS_category_segment
+FROM customer_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'MARITAL_STATUS_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN MARITAL_STATUS_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN MARITAL_STATUS_category_segment VARCHAR(50) COMMENT '婚姻状况分类，关联家庭金融决策行为';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_info c ON p.CUST_NO = c.CUST_NO
+SET p.MARITAL_STATUS_category_segment = 
+    CASE 
+        WHEN c.MARITAL_STATUS IS NULL THEN NULL
+        WHEN c.MARITAL_STATUS = '未婚' THEN '未婚'
+        WHEN c.MARITAL_STATUS = '已婚' THEN '已婚'
+        WHEN c.MARITAL_STATUS = '离异' THEN '离异'
+        WHEN c.MARITAL_STATUS = '丧偶' THEN '丧偶'
+        ELSE '未知'
+    END;
+2025-12-10 16:02:03,522 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:02:03,523 - __main__ - INFO - 生成画像SQL成功: 房产拥有情况分类，作为资产实力与贷款能力参考
+2025-12-10 16:02:03,524 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    HOUSE_OWNERSHIP, 
+    -- 画像分类字段（分类型字段，直接映射）
+    CASE 
+        WHEN HOUSE_OWNERSHIP IS NULL THEN NULL
+        WHEN HOUSE_OWNERSHIP = '无房' THEN '无房'
+        WHEN HOUSE_OWNERSHIP = '有房无贷' THEN '有房无贷'
+        WHEN HOUSE_OWNERSHIP = '有房有贷' THEN '有房有贷'
+        ELSE '其他'
+    END AS HOUSE_OWNERSHIP_category_segment
+FROM customer_extend_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'HOUSE_OWNERSHIP_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN HOUSE_OWNERSHIP_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN HOUSE_OWNERSHIP_category_segment VARCHAR(50) COMMENT '房产拥有情况分类，作为资产实力与贷款能力参考';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_extend_info c ON p.CUST_NO = c.CUST_NO
+SET p.HOUSE_OWNERSHIP_category_segment = 
+    CASE 
+        WHEN c.HOUSE_OWNERSHIP IS NULL THEN NULL
+        WHEN c.HOUSE_OWNERSHIP = '无房' THEN '无房'
+        WHEN c.HOUSE_OWNERSHIP = '有房无贷' THEN '有房无贷'
+        WHEN c.HOUSE_OWNERSHIP = '有房有贷' THEN '有房有贷'
+        ELSE '其他'
+    END;
+2025-12-10 16:02:08,044 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:02:08,047 - __main__ - INFO - 生成画像SQL成功: 是否拥有汽车，辅助判断消费能力与车贷潜力
+2025-12-10 16:02:08,048 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    CAR_OWNERSHIP, 
+    -- 画像分类字段（分类型字段，处理NULL）
+    CASE 
+        WHEN CAR_OWNERSHIP IS NULL THEN NULL
+        WHEN CAR_OWNERSHIP = '无车' THEN '无车'
+        WHEN CAR_OWNERSHIP = '有车无贷' THEN '有车无贷'
+        WHEN CAR_OWNERSHIP = '有车有贷' THEN '有车有贷'
+        ELSE NULL
+    END AS CAR_OWNERSHIP_category_segment
+FROM customer_extend_info;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'CAR_OWNERSHIP_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN CAR_OWNERSHIP_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN CAR_OWNERSHIP_category_segment VARCHAR(50) COMMENT '是否拥有汽车，辅助判断消费能力与车贷潜力';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_extend_info c ON p.CUST_NO = c.CUST_NO
+SET p.CAR_OWNERSHIP_category_segment = 
+    CASE 
+        WHEN c.CAR_OWNERSHIP IS NULL THEN NULL
+        WHEN c.CAR_OWNERSHIP = '无车' THEN '无车'
+        WHEN c.CAR_OWNERSHIP = '有车无贷' THEN '有车无贷'
+        WHEN c.CAR_OWNERSHIP = '有车有贷' THEN '有车有贷'
+        ELSE NULL
+    END;
+2025-12-10 16:02:12,722 - httpx - INFO - HTTP Request: POST https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions "HTTP/1.1 200 OK"
+2025-12-10 16:02:12,727 - __main__ - INFO - 生成画像SQL成功: 客户持有主产品类别分类，用于产品导向的客户分群
+2025-12-10 16:02:12,727 - __main__ - INFO - 生成的SQL: -- 步骤1：检查并创建主画像表（表不存在则创建，包含画像字段）
+CREATE TABLE IF NOT EXISTS customer_complete_profile AS
+SELECT 
+    CUST_NO,  -- 主键字段
+    -- 源表关键字段
+    product_info.PRODUCT_CATEGORY,
+    -- 画像分类字段（分类型字段，直接映射）
+    CASE 
+        WHEN product_info.PRODUCT_CATEGORY IS NULL THEN NULL
+        WHEN product_info.PRODUCT_CATEGORY = '储蓄类' THEN '储蓄类'
+        WHEN product_info.PRODUCT_CATEGORY = '理财类' THEN '理财类'
+        WHEN product_info.PRODUCT_CATEGORY = '信用类' THEN '信用类'
+        WHEN product_info.PRODUCT_CATEGORY = '保险类' THEN '保险类'
+        WHEN product_info.PRODUCT_CATEGORY = '综合型' THEN '综合型'
+        ELSE '其他'
+    END AS product_info_category_segment
+FROM customer_product_hold;
+
+-- 步骤2：检查字段是否存在，不存在则新增（替代ADD COLUMN IF NOT EXISTS）
+SET @field_exists = (
+    SELECT COUNT(*) 
+    FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'customer_complete_profile'
+      AND COLUMN_NAME = 'product_info_category_segment'
+);
+SET @sql_add = IF(@field_exists = 0, 
+    'ALTER TABLE customer_complete_profile ADD COLUMN product_info_category_segment VARCHAR(50)',
+    'SELECT "字段已存在，无需新增" AS msg'
+);
+PREPARE stmt FROM @sql_add;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 步骤3：添加字段注释（独立ALTER语句）
+ALTER TABLE customer_complete_profile
+MODIFY COLUMN product_info_category_segment VARCHAR(50) COMMENT '客户持有主产品类别分类，用于产品导向的客户分群';
+
+-- 步骤4：更新画像字段数据（兼容表已存在的场景）
+UPDATE customer_complete_profile p
+JOIN customer_product_hold c ON p.CUST_NO = c.CUST_NO
+SET p.product_info_category_segment = 
+    CASE 
+        WHEN c.PRODUCT_CATEGORY IS NULL THEN NULL
+        WHEN c.PRODUCT_CATEGORY = '储蓄类' THEN '储蓄类'
+        WHEN c.PRODUCT_CATEGORY = '理财类' THEN '理财类'
+        WHEN c.PRODUCT_CATEGORY = '信用类' THEN '信用类'
+        WHEN c.PRODUCT_CATEGORY = '保险类' THEN '保险类'
+        WHEN c.PRODUCT_CATEGORY = '综合型' THEN '综合型'
+        ELSE '其他'
+    END;

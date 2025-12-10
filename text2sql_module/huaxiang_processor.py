@@ -202,7 +202,8 @@ class BankProfileProcessor:
             logger.info(f"获取到数据库表: {tables}")
             
             # 选择第一个表作为默认表（实际应用中可能需要用户选择）
-            selected_table = tables[0] if tables else ""
+            ######################################这里选择我们使用哪个表：tables[0],########################
+            selected_table = tables if tables else ""
             
             # 从连接字符串中提取数据库名
             import re
