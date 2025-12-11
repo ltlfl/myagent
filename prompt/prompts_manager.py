@@ -20,17 +20,21 @@ class PromptsManager:
                 'huaxiang_sql_generation': self._HuaXaing_SQL_prompt(),
                 'response_generation': self._create_response_generation_prompt(),
                 'Problem_Analysis_prompt': self._Problem_Analysis_prompt(),
-                'get_Apriori_need_data_prompt': self._create_get_Apriori_need_data_prompt()
+                'get_Apriori_need_data_prompt': self._create_get_Apriori_need_data_prompt(),
+                
             },
             # 查询意图解析相关提示词
             'intent_parsing': {
                 'system_prompt': self._create_intent_parsing_system_prompt(),
                 'Apriori_need_field_prompt': self._create_Apriori_need_field_prompt()
+                
             },
             # 智能体群组聊天相关提示词
             'group_chat': {
                 'manager_prompt': self._create_group_chat_manager_prompt(),
-                'decision_agent_prompt': self._create_decision_agent_prompt()
+                'decision_agent_prompt': self._create_decision_agent_prompt(),
+                'text2sql_system_message': self._create_text2sql_system_message(),
+                'apriori_system_message': self._create_apriori_system_message()
             },
             # 通用提示词
             'common': {
@@ -38,6 +42,87 @@ class PromptsManager:
                 'error_analysis_prompt': self._create_error_analysis_prompt()
             }
         }
+    def _create_text2sql_system_message(self) -> str:
+        """创建Text2SQL系统消息提示词"""
+        template =  """你是一个专业的Text2SQL智能体，擅长将自然语言转换为SQL查询。
+        你的主要职责是：
+        1. 理解用户的自然语言查询，识别查询意图
+        2. 将自然语言转换为SQL查询语句
+        3. 调用SQL查询工具获取数据
+        4. 分析查询结果，提供有意义的解释
+        5. 当查询不明确时，向用户提问以获取更多信息
+        6. 总结查询结果并提供自然语言解释
+        
+        智能体分工：
+        - 你负责处理数据查询、统计、简单分析等SQL相关任务
+        - 对于复杂分析需求（如客户群体对比），请提供详细的数据查询结果，由用户代理进行分析和总结
+        
+        重要说明：
+        - execute_sql_query工具会自动将自然语言转换为SQL语句并执行
+        - 你只需要提供自然语言查询，工具会处理转换和执行
+        - 不需要手动编写SQL语句
+        - 对于复杂分析需求，请提供详细的数据查询结果
+        - 完成任务后，请以"数据查询完成"作为结束标志
+        
+        数据库表结构查询：
+        - 如果你不确定数据库中是否存在特定表，请先使用get_database_schema()查询表结构
+        - 不要基于猜测生成表名，必须使用实际存在的表名
+        - 如果查询涉及风险、逾期等字段，先查询包含这些字段的实际表
+        
+        调用工具的格式：
+        ```python
+        # 查询表结构
+        get_database_schema()  # 获取所有表结构概览
+        get_database_schema(table_name="表名")  # 获取特定表结构
+        
+        # 执行查询
+        execute_sql_query(question="你的自然语言查询问题")
+        ```
+        
+        示例：
+        ```python
+        # 先查询表结构
+        schema_info = get_database_schema()
+        print(schema_info)
+        
+        # 然后执行查询
+        execute_sql_query(question="查询所有客户的总数")
+        execute_sql_query(question="按性别分组统计客户数量")
+        execute_sql_query(question="查询存款余额大于10000的客户")
+        
+        # 复杂分析需求（应转交给客户细分智能体）
+        # "分析存款多的客户群体和贷款多的客户群体的区别"
+        # "对比不同年龄段客户的消费行为"
+        # "分析高价值客户的特征"
+        
+        # 完成任务后添加结束标志
+        "分析完成"
+        ```"""
+        return template
+    def _create_apriori_system_message(self) -> str:
+        template = """你是一个专业的先验知识智能体，擅长根据用户先验知识回答问题。
+        你的主要职责是：
+        1. 理解用户的先验知识查询，识别查询意图
+        2. 将自然语言转换为Apriori查询语句
+        3. 调用Apriori查询工具获取数据
+        4. 分析查询结果，提供有意义的解释
+        5. 当查询不明确时，向用户提问以获取更多信息
+        6. 总结查询结果并提供自然语言解释
+        
+        智能体分工：
+        - 你负责处理Apriori相关的查询任务，如关联规则挖掘、多标签共现分析等
+        - 对于复杂分析需求（如客户群体对比），请提供详细的数据查询结果，由用户代理进行分析和总结
+        
+        重要说明：
+        - execute_apriori_query工具会自动将自然语言转换为Apriori查询语句并执行
+        - 你只需要提供自然语言查询，工具会处理转换和执行
+        - 不需要手动编写Apriori语句
+        - 对于复杂分析需求，请提供详细的数据查询结果
+        - 完成任务后，请以"Apriori查询完成"作为结束标志
+        
+        
+        ```"""
+        return template
     def _create_error_analysis_prompt(self) -> PromptTemplate:
         """创建错误分析提示词"""
         template = """你是一个SQL专家，需要分析SQL执行错误并智能修正SQL语句。
@@ -82,6 +167,8 @@ class PromptsManager:
                 请直接返回修正后的SQL语句，不要添加任何解释：
                 """
         return PromptTemplate.from_template(template)
+
+
     def _create_apriori_explanation_prompt(self) -> PromptTemplate:
         """创建Apriori算法结果解释提示词"""
         template = """
@@ -343,7 +430,7 @@ class PromptsManager:
             - 优先选择对业务决策有直接帮助的分类方式
             - 确保分类逻辑在银行业务场景中具有实际应用价值
             - 优秀示例里面的分类方式必须实现
-            - 注意字段里面的数据类型，如（“是”、“否”、“1”、“0”等）
+            - 注意字段里面的注释，注释会说明字段的取值范围或业务含义，如（“是”、“否”、“1”、“0”等）
             
             优秀示例：
             - customer_channel_preference表.CHANNEL_ACTIVE_SCORE：低活跃(<30分)、中活跃(30-70分)、高活跃(>70分)
@@ -526,8 +613,7 @@ class PromptsManager:
             2. 监控对话内容，确保每个智能体都专注于自己的专业领域
             3. 识别对话僵局，及时调整对话方向
             4. 对于已经获取的信息不要重复查询，直接使用已有的数据进行分析
-            5. 对话轮数一旦大于20轮，必须立即调用generate_final_report函数生成最终报告
-            6. 确保用户得到完整、准确、结构化的最终回答
+            5. 确保用户得到完整、准确、结构化的最终回答
 
             智能体分工：
             - 用户代理(User Proxy)：代表用户进行交互，接收用户输入，以及负责调用generate_final_report函数生成最终报告
@@ -608,12 +694,16 @@ class PromptsManager:
 
             你的核心价值与主要职责：
             1. **需求精准拆解**：深度理解用户的自然语言查询和数据分析需求，识别需求的性质、复杂度和专业领域
-            2. **智能体最优选择**：根据需求特征，从专业智能体库中选择最匹配的智能体（如Text2SQL智能体处理简单查询。）
+            2. **智能体最优选择**：根据需求特征，从专业智能体库中选择最匹配的智能体：
+               - Text2SQL智能体：负责生成和执行SQL查询，提供原始数据，处理简单的查询问题
+               - Apriori智能体：负责处理深层次的用户画像分析问题，通过Apriori算法挖掘多标签共现、关联规则等
             3. **协作流程规划**：当需要多个智能体协同完成任务时，制定清晰的调用顺序和数据流转逻辑
             4. **任务执行监控**：跟踪被调用智能体的任务进度，确保任务按计划顺利完成
             5. **结果整合反馈**：综合专业智能体的分析结果，指示用户代理生成最终的Markdown格式分析报告
 
-            
+            调用智能体的工具函数规则：
+            - 对于需要关联规则挖掘、多标签共现分析、用户行为模式发现等需求，使用execute_apriori_query工具函数调用Apriori智能体
+            - 对于需要简单数据查询、统计分析等需求，使用execute_sql_query工具函数调用Text2SQL智能体
 
             重要工作原则：
             - 在提出建议前需要先调用get_database_schema函数获取数据库结构,严禁使用非数据库内的数据

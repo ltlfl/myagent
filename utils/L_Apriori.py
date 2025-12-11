@@ -11,7 +11,7 @@ class L_Apriori:
         c1.sort()
         c2 = [[x] for x in c1]
         return list(map(frozenset, c2))
-
+    
     #将候选集Ck转换为频繁项集Lk
     #D：原始数据集
     #Cn: 候选集项Ck
@@ -24,8 +24,9 @@ class L_Apriori:
                 if can.issubset(tid):
                     if can not in ssCnt.keys(): ssCnt[can] = 1
                     else: ssCnt[can] += 1
+        #以上统计了 每个候选集在数据集中出现的次数 。
 
-        numItems = float(len(D))
+        numItems = float(len(D))# 事务总数
         Lk= []     # 候选集项Cn生成的频繁项集Lk
         supportData = {}    #候选集项Cn的支持度字典
 
@@ -56,16 +57,16 @@ class L_Apriori:
 
     def apriori(self, dataSet, minSupport = 0.5):
         C1 = self.createC1(dataSet)
-        L1, supportData = self.scanD(dataSet, C1, minSupport)
-        L = [L1]
-        k = 2
+        L1, supportData = self.scanD(dataSet, C1, minSupport)#筛选为1项频繁项集L1
+        L = [L1]#所有频繁项集的列表，初始包含L1
+        k = 2# 从2项开始生成候选集
         while (len(L[k-2]) > 0):
             Lk_1 = L[k-2]
             Ck = self.aprioriGen(Lk_1, k)
-            print("ck:",Ck)
+            print(f"当前生成的k项候选集C{k}:",Ck)
             Lk, supK = self.scanD(dataSet, Ck, minSupport)
             supportData.update(supK)
-            print("lk:", Lk)
+            print(f"当前生成的k项频繁项集L{k}:", Lk)
             L.append(Lk)
             k += 1
         return L, supportData

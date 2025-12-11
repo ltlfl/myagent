@@ -11,7 +11,6 @@ Text2SQL模块 - 基于LangGraph实现的自然语言转SQL处理器
 from ast import main
 import os
 import sys
-import json
 import logging
 
 # 添加项目根目录到Python路径，解决模块导入问题

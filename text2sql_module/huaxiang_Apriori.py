@@ -694,12 +694,12 @@ class My_Apriori_ProcessorLangGraph:
             }
             return json.dumps(error_json, ensure_ascii=False)
     
-    def process_query(self, input: str, target_sql: str = None, session_id: str = 'default') -> Dict[str, Any]:
+    def process_query(self, question: str, target_sql: str = None, session_id: str = 'default') -> Dict[str, Any]:
         """
         处理自然语言查询（保持与原始接口相同）
         
         Args:
-            input: 用户的问题
+            question: 用户的问题
             session_id: 会话ID
             entities: 解析出的实体信息（已不再使用）
             conversation_history: 完整的会话历史记录（已不再使用）
@@ -708,13 +708,13 @@ class My_Apriori_ProcessorLangGraph:
             处理结果字典
         """
         try:
-            logger.info(f"处理查询 [{session_id}]: {input}")
+            logger.info(f"处理查询 [{session_id}]: {question}")
             
             # 初始化状态
             logger.info(f"process_query有没有接受到这个target_sql: {target_sql}")
             initial_state = default_state()
             initial_state.update({
-                'original_query': input,
+                'original_query': question, 
                 'session_id': session_id,
                 'target_sql': target_sql  # 保持向后兼容
             })
@@ -728,7 +728,7 @@ class My_Apriori_ProcessorLangGraph:
                 sql_query = result.get('refined_sql', result.get('generated_sql', result.get('initial_sql', '')))
                 response = {
                     'success': True,
-                    'input': input,
+                    'input': question,  
                     'initial_sql': result.get('initial_sql', ''),
                     'sql_query': sql_query,
                     'execution_result': result.get('execution_result', {}),

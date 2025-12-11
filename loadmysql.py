@@ -102,7 +102,7 @@ CREATE_TABLE_SQLS = [
     # 存款业务表
     """
     CREATE TABLE IF NOT EXISTS deposit_business (
-        ACCT_NO VARCHAR(25) NOT NULL UNIQUE COMMENT '账号',
+        ACCT_NO VARCHAR(25) NOT NULL COMMENT '账号',
         CUST_NO VARCHAR(20) NOT NULL COMMENT '客户号（关联customer_info和customer_channel_preference）',
         PROD_CD VARCHAR(20) NOT NULL COMMENT '产品代码（关联product_info）',
         ACCT_TYPE VARCHAR(3) NOT NULL COMMENT '账户类型（101-活期，201-定期）',
@@ -115,7 +115,7 @@ CREATE_TABLE_SQLS = [
         LAST_TRN_DT CHAR(8) NOT NULL COMMENT '最后交易日期（YYYYMMDD）',
         MTH_AVG_BAL DECIMAL(18,2) NOT NULL COMMENT '月日均余额',
         MATURITY_DT CHAR(8) COMMENT '定期存款到期日（用于产品到期集中度计算）',
-        PRIMARY KEY (CUST_NO),
+        PRIMARY KEY (ACCT_NO),
         FOREIGN KEY (CUST_NO) REFERENCES customer_info(CUST_NO),
         FOREIGN KEY (CUST_NO) REFERENCES customer_channel_preference(CUST_NO),
         FOREIGN KEY (PROD_CD) REFERENCES product_info(PROD_CD)
@@ -324,10 +324,21 @@ def generate_deposit_business(cust_list, prod_list, count=100):
     cust_nos = [c[0] for c in cust_list]
     dep_prods = [p[0] for p in prod_list if p[2] == "DEP"]  # 只选存款产品
     
+    # 使用集合跟踪已生成的账号，确保唯一性
+    generated_acct_nos = set()
+    
+    def generate_unique_acct_no():
+        """生成唯一的账号"""
+        while True:
+            acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
+            if acct_no not in generated_acct_nos:
+                generated_acct_nos.add(acct_no)
+                return acct_no
+    
     # 1. 首先为每个客户生成至少一条记录
     for cust_no in cust_nos:
         # 账号
-        acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
+        acct_no = generate_unique_acct_no()
         # 关联产品
         prod_cd = random.choice(dep_prods)
         # 账户类型
@@ -369,7 +380,7 @@ def generate_deposit_business(cust_list, prod_list, count=100):
     additional_count = max(0, count - len(cust_list))
     for i in range(additional_count):
         # 账号
-        acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
+        acct_no = generate_unique_acct_no()
         # 关联客户
         cust_no = random.choice(cust_nos)
         # 关联产品
@@ -796,8 +807,8 @@ def import_data_to_mysql():
         # 2. 生成数据
         customer_data = generate_customer_info(count=100)
         product_data = generate_product_info()
-        # 生成存款业务数据，每个客户一条记录
-        deposit_data = generate_deposit_business(customer_data, product_data, count=100)
+        # 生成存款业务数据，每个客户平均2条记录
+        deposit_data = generate_deposit_business(customer_data, product_data, count=200)
         loan_data = generate_loan_business(customer_data, product_data, count=30)
         finance_product_data = generate_finance_product_info(10)
         org_region_data = generate_org_region(customer_data)

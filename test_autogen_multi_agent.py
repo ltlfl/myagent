@@ -4,6 +4,7 @@
 AutoGen多智能体协作系统
 利用AutoGen的智能体对话协议实现Text2SQL的自动协作
 简化后的多智能体不再使用customer_agent，仅保留text2sql_agent
+添加apriori_agent，用于处理用户先验知识
 """
 
 import os
@@ -14,7 +15,7 @@ import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Set
 from dotenv import load_dotenv
-import autogen
+from autogen import ConversableAgent
 from autogen import Agent, AssistantAgent, UserProxyAgent, GroupChat, GroupChatManager
 
 # 添加项目根目录到Python路径
@@ -158,8 +159,46 @@ class QueryClassifier:
             if keyword in query:
                 return "text2sql"
         
-        # 默认返回text2sql
+        # 默认返回text2sql  
         return "text2sql"
+class Apriori_Agent(AssistantAgent):
+    """Text2SQL功能智能体，集成现有的Text2SQL处理器"""
+    
+    def __init__(self, name="apriori_agent", llm_config=None):
+        """初始化Apriori_Agent
+        
+        Args:
+            name: 智能体名称
+            llm_config: LLM配置参数
+        """
+        default_llm_config = llm_config or {
+            "model": "qwen-plus",
+            "temperature": 0.1,
+            "max_tokens": 5000,
+            "timeout": 120,
+            "api_key": os.getenv("OPENAI_API_KEY"),
+            "base_url": os.getenv("OPENAI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
+        }
+        
+        system_message = """你是一个专业的先验知识智能体，擅长根据用户先验知识回答问题。
+        你的主要职责是：
+        1. 理解用户的先验知识查询
+        2. 调用先验知识工具获取数据
+        3. 当查询不明确时，向用户提问以获取更多信息
+        4. 总结查询结果并提供自然语言解释
+        如果你收到客户细分相关的查询，请将其转交给客户细分智能体处理。
+        """
+        
+        super().__init__(name=name, system_message=system_message, llm_config=default_llm_config)
+        
+        # 初始化Text2SQL处理器
+        try:
+            from text2sql_module.huaxiang_Apriori import My_Apriori_ProcessorLangGraph
+            self.apriori_processor = My_Apriori_ProcessorLangGraph()
+            logger.info("My_Apriori_ProcessorLangGraph初始化成功")
+        except Exception as e:
+            logger.error(f"初始化Apriori处理器失败: {e}")
+            self.apriori_processor = None
 
 
 class Text2SQLFunctionAgent(AssistantAgent):
@@ -232,9 +271,134 @@ class IntegratedMultiAgentSystem:
             "base_url": os.getenv("OPENAI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
         }
         
-        # 创建Text2SQL智能体
-        self.text2sql_agent = Text2SQLFunctionAgent(llm_config=llm_config)
+        # 获取系统提示消息
+        text2sql_system_message = prompts_manager._create_text2sql_system_message()
+        apriori_system_message = prompts_manager._create_apriori_system_message()
         
+        # 定义函数配置
+        function_config = {
+            "execute_sql_query": {
+                "name": "execute_sql_query",
+                "description": "执行SQL查询并返回结果",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "description": "要执行的SQL查询问题"
+                        }
+                    },
+                    "required": ["question"]
+                }
+            },
+            "get_database_schema": {
+                "name": "get_database_schema",
+                "description": "获取数据库表结构信息",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "table_name": {
+                            "type": "string",
+                            "description": "表名（可选），不提供则返回所有表结构"
+                        }
+                    },
+                    "required": []
+                }
+            },
+            "execute_apriori_query": {
+                "name": "execute_apriori_query",
+                "description": "执行Apriori算法挖掘多标签共现规则",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "description": "需要使用Apriori算法分析的问题"
+                        }
+                    },
+                    "required": ["question"]
+                }
+            },
+            "analyze_customer_profile": {
+                "name": "analyze_customer_profile",
+                "description": "根据问题和数据进行客户画像分析",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "description": "用户提出的问题"
+                        },
+                        "data": {
+                            "type": "string",
+                            "description": "获取到的客户数据"
+                        },
+                        "session_id": {
+                            "type": "string",
+                            "description": "会话ID"
+                        }
+                    },
+                    "required": ["question", "data", "session_id"]
+                }
+            },
+            "generate_control_group_query": {
+                "name": "generate_control_group_query",
+                "description": "根据目标组查询问题生成对照组查询问题",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "target_query": {
+                            "type": "string",
+                            "description": "目标组查询问题"
+                        }
+                    },
+                    "required": ["target_query"]
+                }
+            },
+            "generate_final_report": {
+                "name": "generate_final_report",
+                "description": "生成最终的Markdown格式分析总结报告",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "required": []
+                }
+            }
+        }
+        
+        # 创建Text2SQL智能体
+        self.text2sql_agent = AssistantAgent(
+            name="text2sql_agent",
+            system_message=text2sql_system_message,
+            llm_config={
+                **llm_config,
+                "functions": [function_config["execute_sql_query"], function_config["get_database_schema"]]
+            },
+            max_consecutive_auto_reply=20
+        )
+        
+        # 初始化Text2SQL处理器
+        from text2sql_module.text2sql_processor_langgraph import Text2SQLProcessorLangGraph
+        self.text2sql_agent.text2sql_processor = Text2SQLProcessorLangGraph()
+        
+        # 创建先验知识智能体
+        self.apriori_agent = AssistantAgent(
+            name="apriori_agent",
+            system_message=apriori_system_message,
+            llm_config={
+                **llm_config,
+                "functions": [function_config["execute_apriori_query"]]
+            },
+            max_consecutive_auto_reply=20
+        )
+        
+        # 初始化Apriori处理器
+        from text2sql_module.huaxiang_Apriori import My_Apriori_ProcessorLangGraph
+        try:
+            self.apriori_agent.apriori_processor = My_Apriori_ProcessorLangGraph()
+        except Exception as e:
+            logger.error(f"Apriori处理器初始化失败: {str(e)}")
+            self.apriori_agent.apriori_processor = None
         
         # 创建决策与调度智能体
         self.decision_agent = AssistantAgent(
@@ -242,29 +406,8 @@ class IntegratedMultiAgentSystem:
             llm_config={
                 **llm_config,
                 "functions": [
-                    {
-                        "name": "get_database_schema",
-                        "description": "获取数据库表结构信息",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "table_name": {
-                                    "type": "string",
-                                    "description": "表名（可选），不提供则返回所有表结构"
-                                }
-                            },
-                            "required": []
-                        }
-                    },
-                    {
-                        "name": "generate_final_report",
-                        "description": "生成最终的Markdown格式分析总结报告",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {},
-                            "required": []
-                        }
-                    }
+                    function_config["get_database_schema"],
+                    function_config["generate_final_report"]
                 ]
             },
             system_message=prompts_manager.prompts['group_chat']['decision_agent_prompt']
@@ -388,9 +531,63 @@ class IntegratedMultiAgentSystem:
             except Exception as e:
                 return f"生成报告时发生错误: {str(e)}"
         
+        # 定义Apriori算法查询函数
+        def execute_apriori_query(question: str) -> str:
+            """执行Apriori算法查询，挖掘多标签共现规则"""
+            try:
+                # 检查apriori_processor是否可用
+                if hasattr(self.apriori_agent, 'apriori_processor') and self.apriori_agent.apriori_processor:
+                    # 使用apriori_processor处理自然语言查询
+                    result = self.apriori_agent.apriori_processor.process_query(
+                        question=question,
+                        session_id=self.session_id
+                    )
+                    
+                    # 转换为AutoGen兼容的字符串格式
+                    if result.get('success', False):
+                        explanation = result.get('explanation', 'Apriori算法执行成功')
+                        sql_query = result.get('sql_query', '')
+                        apriori_result = result.get('apriori_result', {})
+                        
+                        # 构建详细的响应
+                        response_str = f"Apriori算法执行成功:\n"
+                        if sql_query:
+                            response_str += f"生成的SQL: {sql_query}\n"
+                        response_str += f"解释: {explanation}\n"
+                        
+                        if apriori_result:
+                            # 显示频繁项集
+                            frequent_itemsets = apriori_result.get('frequent_itemsets', [])
+                            if frequent_itemsets:
+                                response_str += f"发现 {len(frequent_itemsets)} 个频繁项集：\n"
+                                for i, itemset in enumerate(frequent_itemsets[:10]):
+                                    response_str += f"  - 项集 {i+1}: {itemset.get('items', [])}, 支持度: {itemset.get('support', 0):.3f}\n"
+                            
+                            # 显示关联规则
+                            association_rules = apriori_result.get('association_rules', [])
+                            if association_rules:
+                                response_str += f"发现 {len(association_rules)} 条关联规则：\n"
+                                for i, rule in enumerate(association_rules[:10]):
+                                    response_str += f"  - 规则 {i+1}: {rule.get('antecedent', [])} => {rule.get('consequent', [])}, 置信度: {rule.get('confidence', 0):.3f}, 提升度: {rule.get('lift', 0):.3f}\n"
+                        else:
+                            response_str += "未发现显著的频繁项集和关联规则。\n"
+                        
+                        return response_str
+                    else:
+                        error = result.get('error', '')
+                        return f"[Apriori错误] Apriori算法执行失败：{error}，请检查输入或参数设置。"
+                else:
+                    # 当apriori_processor不可用时，返回友好的错误信息
+                    logger.warning("Apriori处理器不可用，无法执行查询")
+                    return "[服务错误] Apriori分析服务暂时不可用\n\n原因：Apriori处理模块未正确初始化\n建议：请检查服务状态或联系系统管理员进行故障排查。"
+            except Exception as e:
+                error_msg = str(e)
+                return f"[Apriori异常] Apriori查询执行异常: {error_msg}。请检查输入或重试。"
+
         # 创建函数映射
         function_map = {
             "execute_sql_query": execute_sql_query,
+            "execute_apriori_query": execute_apriori_query,  # 添加Apriori算法查询函数
             "get_database_schema": get_database_schema,  # 现在直接引用全局函数
             "generate_control_group_query": lambda target_query: self._generate_control_group_query(target_query),
             "analyze_customer_profile": self.analyze_customer_profile,  # 调用类方法
@@ -399,6 +596,20 @@ class IntegratedMultiAgentSystem:
         
         # 定义函数配置（用于llm_config）
         function_config = {
+            "execute_apriori_query": {
+                "name": "execute_apriori_query",
+                "description": "执行Apriori算法挖掘多标签共现规则",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "question": {
+                            "type": "string",
+                            "description": "需要使用Apriori算法分析的问题"
+                        }
+                    },
+                    "required": ["question"]
+                }
+            },
             "generate_final_report": {
                 "name": "generate_final_report",
                 "description": "生成最终的Markdown格式分析总结报告",
@@ -450,6 +661,7 @@ class IntegratedMultiAgentSystem:
                 
                 智能体职责划分：
                 - Text2SQL智能体：负责生成和执行SQL查询，提供原始数据
+                - Apriori智能体：负责回答深层次的用户画像分析问题，通过Apriori算法挖掘多标签共现。
                 - decision_agent智能体：负责分析用户需求，决定调用哪个专业智能体，判断是否需要生成对照组查询问题，当所有分析数据准备就绪时，会明确指示你生成最终报告
                 - 你（用户代理）：负责接收用户请求，协调智能体完成任务，整合所有分析结果，生成最终的分析总结报告
                 
@@ -469,6 +681,7 @@ class IntegratedMultiAgentSystem:
                 - 分析目标组查询需求的复杂度，判断是否需要分成多个子问题查询
                 - 判断是否使用generate_control_group_query工具生成合理的对照组查询问题
                 - 将所有待查询的子问题或者对照组查询问题转交给Text2SQL智能体进行查询
+                - 将所有待分析的用户画像分析问题转交给Apriori智能体进行查询
                 - 等待所有查询结果返回
                 - 整合所有查询结果，分析数据和初步结论
                 - 生成最终的分析总结报告
@@ -524,167 +737,20 @@ class IntegratedMultiAgentSystem:
                 function_map=function_map
             )
         
-        # 保存原始处理器实例
-        text2sql_processor = getattr(self.text2sql_agent, 'text2sql_processor', None)
-      
+        # 智能体已经在_init_autogen_agents方法中创建完成，这里只需要确保处理器可用
+        # 检查Text2SQL处理器
+        if not hasattr(self.text2sql_agent, 'text2sql_processor') or self.text2sql_agent.text2sql_processor is None:
+            from agents.text2sql_agent import Text2SQLProcessorLangGraph
+            self.text2sql_agent.text2sql_processor = Text2SQLProcessorLangGraph()
         
-        # 重新创建智能体实例，包含完整的系统提示
-        text2sql_system_message = """你是一个专业的Text2SQL智能体，擅长将自然语言转换为SQL查询。
-        你的主要职责是：
-        1. 理解用户的自然语言查询，识别查询意图
-        2. 将自然语言转换为SQL查询语句
-        3. 调用SQL查询工具获取数据
-        4. 分析查询结果，提供有意义的解释
-        5. 当查询不明确时，向用户提问以获取更多信息
-        6. 总结查询结果并提供自然语言解释
-        
-        智能体分工：
-        - 你负责处理数据查询、统计、简单分析等SQL相关任务
-        - 对于复杂分析需求（如客户群体对比），请提供详细的数据查询结果，由用户代理进行分析和总结
-        
-        重要说明：
-        - execute_sql_query工具会自动将自然语言转换为SQL语句并执行
-        - 你只需要提供自然语言查询，工具会处理转换和执行
-        - 不需要手动编写SQL语句
-        - 对于复杂分析需求，请提供详细的数据查询结果
-        - 完成任务后，请以"数据查询完成"作为结束标志
-        
-        数据库表结构查询：
-        - 如果你不确定数据库中是否存在特定表，请先使用get_database_schema()查询表结构
-        - 不要基于猜测生成表名，必须使用实际存在的表名
-        - 如果查询涉及风险、逾期等字段，先查询包含这些字段的实际表
-        
-        调用工具的格式：
-        ```python
-        # 查询表结构
-        get_database_schema()  # 获取所有表结构概览
-        get_database_schema(table_name="表名")  # 获取特定表结构
-        
-        # 执行查询
-        execute_sql_query(question="你的自然语言查询问题")
-        ```
-        
-        示例：
-        ```python
-        # 先查询表结构
-        schema_info = get_database_schema()
-        print(schema_info)
-        
-        # 然后执行查询
-        execute_sql_query(question="查询所有客户的总数")
-        execute_sql_query(question="按性别分组统计客户数量")
-        execute_sql_query(question="查询存款余额大于10000的客户")
-        
-        # 复杂分析需求（应转交给客户细分智能体）
-        # "分析存款多的客户群体和贷款多的客户群体的区别"
-        # "对比不同年龄段客户的消费行为"
-        # "分析高价值客户的特征"
-        
-        # 完成任务后添加结束标志
-        "分析完成"
-        ```"""
-        
-       
-        
-        # 重新创建智能体实例
-        llm_config = {
-            "model": "qwen-plus", 
-            "temperature": 0.1, 
-            "max_tokens": 5000, 
-            "timeout": 120,
-            "api_key": os.getenv("OPENAI_API_KEY"),
-            "base_url": os.getenv("OPENAI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
-        }
-        
-        # 定义函数配置
-        function_config = {
-            "execute_sql_query": {
-                "name": "execute_sql_query",
-                "description": "执行SQL查询并返回结果",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "question": {
-                            "type": "string",
-                            "description": "要执行的SQL查询问题"
-                        }
-                    },
-                    "required": ["question"]
-                }
-            },
-            "get_database_schema": {
-                "name": "get_database_schema",
-                "description": "获取数据库表结构信息",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "table_name": {
-                            "type": "string",
-                            "description": "表名（可选），不提供则返回所有表结构"
-                        }
-                    },
-                    "required": []
-                }
-            },
-           
-            "analyze_customer_profile": {
-                "name": "analyze_customer_profile",
-                "description": "根据问题和数据进行客户画像分析",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "question": {
-                            "type": "string",
-                            "description": "用户提出的问题"
-                        },
-                        "data": {
-                            "type": "string",
-                            "description": "获取到的客户数据"
-                        },
-                        "session_id": {
-                            "type": "string",
-                            "description": "会话ID"
-                        }
-                    },
-                    "required": ["question", "data", "session_id"]
-                }
-            },
-                "generate_control_group_query": {
-                    "name": "generate_control_group_query",
-                    "description": "根据目标组查询问题生成对照组查询问题",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "target_query": {
-                                "type": "string",
-                                "description": "目标组查询问题"
-                            }
-                        },
-                        "required": ["target_query"]
-                    }
-            },
-            "generate_final_report": {
-                "name": "generate_final_report",
-                "description": "生成最终的Markdown格式分析总结报告",
-                "parameters": {
-                    "type": "object",
-                    "properties": {},
-                    "required": []
-                }
-            }
-        }
-        
-        # 重新创建Text2SQL智能体
-        self.text2sql_agent = AssistantAgent(
-            name="text2sql_agent",
-            system_message=text2sql_system_message,
-            llm_config={
-                **llm_config,
-                "functions": [function_config["execute_sql_query"], function_config["get_database_schema"]]
-            },
-            max_consecutive_auto_reply=20  # 增加连续回复次数，允许更完整的对话分析
-        )
-        self.text2sql_agent.text2sql_processor = text2sql_processor
+        # 检查Apriori处理器
+        if not hasattr(self.apriori_agent, 'apriori_processor') or self.apriori_agent.apriori_processor is None:
+            from agents.apriori_agent import My_Apriori_ProcessorLangGraph
+            try:
+                self.apriori_agent.apriori_processor = My_Apriori_ProcessorLangGraph()
+            except Exception as e:
+                logger.error(f"Apriori处理器初始化失败: {str(e)}")
+                self.apriori_agent.apriori_processor = None
         
       
     
@@ -707,21 +773,19 @@ class IntegratedMultiAgentSystem:
         agents = [
             self.user_proxy,
             self.decision_agent,
-            self.text2sql_agent
+            self.text2sql_agent,
+            self.apriori_agent,
         ]
-        
 
-        
         # 创建群组聊天
         self.group_chat = GroupChat(
             agents=agents,
             messages=[],
-            max_round=25,  # 增加对话轮次，避免复杂分析被提前终止
+            max_round=20,  # 增加对话轮次，避免复杂分析被提前终止
             speaker_selection_method="auto",  # 改为auto模式，智能选择下一个发言者
             allow_repeat_speaker=True,  # 允许重复发言，确保user_proxy可以在decision_agent之后立即发言生成报告
             send_introductions=True  # 开启智能体介绍，增强对话上下文
         )
-        
         # 创建群组聊天管理器
         self.group_chat_manager = GroupChatManager(
             groupchat=self.group_chat,
@@ -756,6 +820,34 @@ class IntegratedMultiAgentSystem:
         self.conversation_history.append(user_message)
         
         try:
+            # 保存原始的_is_termination_msg函数
+            original_termination_msg = self.group_chat_manager._is_termination_msg
+            
+            # 对话轮次计数器
+            round_count = 0
+            
+            # 自定义终止条件函数，添加动态轮次检测
+            def dynamic_termination_msg(msg):
+                nonlocal round_count
+                round_count += 1
+                
+                # 检查是否接近最大轮次
+                if round_count >= self.group_chat.max_round - 2:
+                    logger.info(f"对话轮次({round_count})接近最大值({self.group_chat.max_round})，将触发最终报告生成")
+                    # 在接近最大轮次时，自动调用生成最终报告
+                    if hasattr(self.user_proxy, 'function_map') and 'generate_final_report' in self.user_proxy.function_map:
+                        try:
+                            # 调用生成最终报告函数
+                            self.user_proxy.function_map['generate_final_report']()
+                        except Exception as e:
+                            logger.error(f"自动生成最终报告时出错: {e}")
+                
+                # 调用原始终止条件
+                return original_termination_msg(msg)
+            
+            # 设置动态终止条件
+            self.group_chat_manager._is_termination_msg = dynamic_termination_msg
+            
             # 使用AutoGen的智能体对话协议处理查询
             response = self.user_proxy.initiate_chat(
                 self.group_chat_manager,
@@ -876,6 +968,7 @@ class IntegratedMultiAgentSystem:
         """
         agent_map = {
             "text2sql_agent": self.text2sql_agent,
+            "apriori_agent": self.apriori_agent,
            
             "decision_agent": self.decision_agent
         }
