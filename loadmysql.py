@@ -324,21 +324,10 @@ def generate_deposit_business(cust_list, prod_list, count=100):
     cust_nos = [c[0] for c in cust_list]
     dep_prods = [p[0] for p in prod_list if p[2] == "DEP"]  # 只选存款产品
     
-    # 使用集合跟踪已生成的账号，确保唯一性
-    generated_acct_nos = set()
-    
-    def generate_unique_acct_no():
-        """生成唯一的账号"""
-        while True:
-            acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
-            if acct_no not in generated_acct_nos:
-                generated_acct_nos.add(acct_no)
-                return acct_no
-    
     # 1. 首先为每个客户生成至少一条记录
     for cust_no in cust_nos:
         # 账号
-        acct_no = generate_unique_acct_no()
+        acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
         # 关联产品
         prod_cd = random.choice(dep_prods)
         # 账户类型
@@ -380,7 +369,7 @@ def generate_deposit_business(cust_list, prod_list, count=100):
     additional_count = max(0, count - len(cust_list))
     for i in range(additional_count):
         # 账号
-        acct_no = generate_unique_acct_no()
+        acct_no = f"{fake.random_int(6222020000000000000, 6222029999999999999)}"
         # 关联客户
         cust_no = random.choice(cust_nos)
         # 关联产品

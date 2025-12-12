@@ -15,6 +15,7 @@ import hashlib
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Set
 from dotenv import load_dotenv
+from sqlalchemy import false
 from autogen import ConversableAgent
 from autogen import Agent, AssistantAgent, UserProxyAgent, GroupChat, GroupChatManager
 
@@ -250,6 +251,7 @@ class IntegratedMultiAgentSystem:
         self.conversation_history: List[Dict[str, Any]] = []
         self.query_classifier = QueryClassifier()
         
+        
         # 初始化LLM客户端
         from utils.llm_client import initialize_llm_client
         self.llm_client = initialize_llm_client()
@@ -259,6 +261,146 @@ class IntegratedMultiAgentSystem:
         
         logger.info(f"集成多智能体系统初始化完成，会话ID: {self.session_id}")
     
+        
+    def generate_final_report(self) -> str:
+        """生成最终的 Markdown 格式分析报告"""
+        try:
+            # 收集所有查询结果
+            query_results, user_query = [], ""
+            for msg in self.group_chat.messages:
+                content = msg.get("content", "")
+                # 只保留 SQL 成功结果
+                if 'SQL查询执行完成:' in content or '查询意图:' in content:
+                    
+                    query_results.append(content)
+                    logger.info(f"添加生成报告查询结果: {content}")
+                # 记录第一条用户查询
+                elif msg.get("role") == "user" and not user_query:
+                    user_query = content
+
+            if not query_results:
+                return "没有找到可用的查询结果，请先执行查询获取数据。"
+            if self.llm_client is None:
+                return "大语言模型客户端未初始化，无法生成报告。"
+
+            report_prompt = f"""用户查询: {user_query}
+
+    查询结果:
+    {chr(10).join(query_results)}
+
+    请严格按照以下 Markdown 模板生成分析总结报告：
+
+    # 分析总结报告
+
+    ## 1. 查询数据总结分析
+    - **核心指标概览**：列出查询结果中的关键数据指标（如平均值、总数、占比等）
+    - **数据分布**：描述数据的分布特征（如集中趋势、离散程度等）
+    - **关键观察点**：指出数据中的显著特征或异常值
+
+    ## 2. 数据深度分析
+    - **客户群体特征**：分析符合条件的客户的特征
+    - **数据分布情况**：分析数据的分布情况
+    - **购买行为分析**：分析客户的购买行为特征
+
+    ## 3. 总结与建议
+    ### 主要发现
+    1.
+    2.
+    3.
+
+    ### 业务价值
+    -
+    -
+
+    ### 行动建议
+    1.
+    2.
+    3.
+
+    在报告末尾必须添加 "<END>" 标记表示任务完成。"""
+            messages = [
+                {
+                    "role": "system",
+                    "content": "你是数据分析报告专家，擅长将 SQL 结果转化为结构化的 Markdown 报告。"
+                },
+                {"role": "user", "content": report_prompt}
+            ]
+
+            response = self.llm_client.chat_completion(messages, temperature=0.3, max_tokens=5000)
+            return response["content"] if response["success"] else f"生成报告出错: {response.get('error', '未知错误')}"
+        except Exception as e:
+            logger.error(f"生成最终报告时发生异常: {e}")
+            return f"生成报告时发生错误: {str(e)}"
+           
+#     def generate_final_report(self) -> str:
+#         """生成最终的Markdown格式分析报告"""
+#         try:
+#             print("=" * 80)
+#             print("完整消息结构分析:")
+#             print("=" * 80)
+#             # 检查所有可能的消息容器
+#             print(f"self.group_chat.messages 数量: {len(self.group_chat.messages)}")
+#             print(f"self.group_chat_manager.chat_history 数量: {len(getattr(self.group_chat_manager, 'chat_history', []))}")
+#             print(f"self.group_chat_manager._oai_messages 数量: {len(getattr(self.group_chat_manager, '_oai_messages', []))}")
+#             # 详细分析每个消息容器
+#             for msg_container_name, msg_container in [
+#                 ('group_chat.messages', self.group_chat.messages),
+#                 ('chat_history', getattr(self.group_chat_manager, 'chat_history', [])),
+#                 ('_oai_messages', getattr(self.group_chat_manager, '_oai_messages', []))
+#             ]:
+#                 print(f"\n--- {msg_container_name} 详细内容 ---")
+#                 for i, msg in enumerate(msg_container):
+#                     print(f"消息 {i}:")
+#                     print(f"  类型: {type(msg)}")
+#                     if hasattr(msg, '__dict__'):
+#                         print(f"  属性: {list(msg.__dict__.keys())}")
+#                     print(f"  内容: {str(msg)[:200]}...")
+#                     print("-" * 40)
+#             # 尝试从多个源收集查询结果
+#             query_results = []
+#             user_query = ""
+#             # 方案1: 从 group_chat.messages 收集
+#             for message in self.group_chat.messages:
+#                 if isinstance(message, dict):
+#                     content = message.get('content', '')
+#                     name = message.get('name', '')  # pyright: ignore[reportUnusedVariable, reportUnusedVariable]
+#                     role = message.get('role', '')
+#                 else:
+#                     # 如果不是字典，尝试获取属性
+#                     content = getattr(message, 'content', str(message))
+#                     name = getattr(message, 'name', 'unknown')  # pyright: ignore[reportUnusedVariable]
+#                     role = getattr(message, 'role', 'unknown')
+#                 if 'SQL查询执行完成:' in content or '查询意图:' in content:
+#                     query_results.append(content)
+#                     print(f"[FOUND] 在 group_chat.messages 中找到查询结果!")
+#                 if role == 'user' and not user_query:
+#                     user_query = content
+#             # 方案2: 如果没找到，从 chat_history 收集
+#             if not query_results and hasattr(self.group_chat_manager, 'chat_history'):
+#                 for message in self.group_chat_manager.chat_history:
+#                     content = message.get('content', '')
+#                     if 'SQL查询执行完成:' in content or '查询意图:' in content:
+#                         query_results.append(content)
+#                         print(f"[FOUND] 在 chat_history 中找到查询结果!")
+#             # 方案3: 如果还没找到，从 _oai_messages 收集
+#             if not query_results and hasattr(self.group_chat_manager, '_oai_messages'):
+#                 for message in self.group_chat_manager._oai_messages:
+#                     content = message.get('content', '')
+#                     if 'SQL查询执行完成:' in content or '查询意图:' in content:
+#                         query_results.append(content)
+#                         print(f"[FOUND] 在 _oai_messages 中找到查询结果!")
+                    
+#             print(f"\n最终结果: 找到 {len(query_results)} 个查询结果")
+#             if not query_results:
+#                 return """没有找到可用的查询结果。
+# 调试信息:
+# - 已检查的消息容器: group_chat.messages, chat_history, _oai_messages
+# - 可能的原因: 查询结果存储在不同的消息容器中，或者消息格式与预期不符
+# 建议: 请检查上述完整消息结构，确定查询结果的实际存储位置。"""
+#             # 如果找到了结果，继续生成报告
+#             # ... 原有的报告生成逻辑
+#         except Exception as e:
+#             return f"生成报告时发生错误: {str(e)}"
     def _init_autogen_agents(self):
         """初始化AutoGen智能体系统"""
         # 初始化LLM配置 - 配置正确的API基础URL以支持Qwen模型
@@ -448,44 +590,43 @@ class IntegratedMultiAgentSystem:
                             return f"[SQL错误] SQL执行出错但已修正，原始错误：{result.get('original_error', '')}，修正后的SQL：{result.get('corrected_sql', '')}，请自动重新调用text2sql_agent生成新的SQL查询"
                         
                         # 构建详细的响应
-                        response_str = f"SQL查询执行成功:\n"
+                        response_str = f"SQL查询执行完成:\n"
                         if sql_query:
                             response_str += f"生成的SQL: {sql_query}\n"
-                        response_str += f"解释: {explanation}\n"
+                        response_str += f"查询意图: {explanation}\n"
                         
                         if query_result:
-                            response_str += f"返回 {len(query_result)} 条记录：\n"
-                            # 显示前5条记录
-                            for i, row in enumerate(query_result[:10]):
-                                response_str += f"记录 {i+1}: {dict(row)}\n"
-                            
-                            if len(query_result) > 5:
-                                response_str += f"... 还有 {len(query_result) - 5} 条记录\n"
+                            response_str += f"查询结果: 返回 {len(query_result)} 条记录\n"
+                            response_str += f"数据详情: {query_result}\n"
                         else:
                             # 判断是否为轻微问题：查询返回空结果但SQL语法正确
                             if sql_query:
-                                return f"[轻微问题] SQL查询结果为空，但SQL语法正确：{sql_query}"
-                            return "[SQL错误] SQL查询结果为空，请自动重新调用text2sql_agent生成新的SQL查询"
+                                # 检查是否存在可能的JOIN条件错误
+                                if 'JOIN' in sql_query or 'join' in sql_query:
+                                    return f"[结果为空] SQL语法正确，但查询结果为空。可能的原因：JOIN条件不匹配（如将不同类型的字段关联）、过滤条件过于严格、数据不存在或表结构不匹配。\n生成的SQL: {sql_query}\n建议：检查JOIN条件是否正确，或调整查询条件后重新尝试。"
+                                return f"[结果为空] SQL语法正确，但查询结果为空。可能的原因：数据不存在、过滤条件过于严格或表结构不匹配。\n生成的SQL: {sql_query}\n建议：调整查询条件后重新尝试。"
+                            return "[SQL错误] SQL查询结果为空，请检查查询条件或表结构后重新调用text2sql_agent。"
                         
                         return response_str
                     else:
                         # 检查错误类型
                         error = result.get('error', '')
                         if '缺失字段' in error or '字段不存在' in error or 'Unknown column' in error:
-                            return f"[重大问题] SQL执行失败：{error}，请自动重新调用text2sql_agent生成新的SQL查询"
-                        return f"[SQL错误] SQL处理失败：{error}，请自动重新调用text2sql_agent生成新的SQL查询"
+                            return f"[字段错误] SQL执行失败：{error}，请检查字段名是否正确或调用get_database_schema查询表结构后重新尝试。"
+                        elif '表不存在' in error:
+                            return f"[表错误] SQL执行失败：{error}，请调用get_database_schema查询可用表结构后重新尝试。"
+                        return f"[SQL错误] SQL处理失败：{error}，请检查查询条件或表结构后重新调用text2sql_agent。"
                 else:
                     # 当text2sql_processor不可用时，返回友好的错误信息
-                    # 注意：绝对不应该直接执行用户输入作为SQL语句，这会导致SQL注入漏洞
                     logger.warning("Text2SQL处理器不可用，无法执行查询")
                     return "[服务错误] 查询服务暂时不可用\n\n原因：Text2SQL处理模块未正确初始化\n建议：请检查服务状态或联系系统管理员进行故障排查。"
             except Exception as e:
                 error_msg = str(e)
                 if '执行错误' in error_msg or '语法错误' in error_msg or '表不存在' in error_msg:
-                    return f"[重大问题] SQL执行发生异常：{error_msg}，请自动重新调用text2sql_agent生成新的SQL查询"
+                    return f"[执行异常] SQL执行发生异常：{error_msg}，请检查SQL语法或表结构后重新尝试。"
                 elif '字段缺失' in error_msg or '查询为空' in error_msg:
-                    return f"[轻微问题] SQL执行发生异常：{error_msg}"
-                return f"[SQL异常] SQL查询执行异常: {error_msg}。请自动重新调用text2sql_agent生成新的SQL查询。"
+                    return f"[数据异常] SQL执行发生异常：{error_msg}，请调整查询条件后重新尝试。"
+                return f"[SQL异常] SQL查询执行异常: {error_msg}。请检查查询条件、表结构或联系系统管理员后重新尝试。"
         
         # 
 
@@ -498,11 +639,14 @@ class IntegratedMultiAgentSystem:
                 query_results = []
                 user_query = ""
                 for message in self.group_chat.messages:
-                    if message.get('content', '').startswith('SQL查询执行成功:'):
-                        query_results.append(message['content'])
-                        print(f"添加生成报告查询结果: {message['content']}")
+                    content = message.get('content', '')
+                    # 只收集SQL执行成功的结果
+                    if content.startswith('SQL查询执行成功:'):
+                        query_results.append(content)
+                        print(f"添加生成报告查询结果: {content}")
+                    # 只收集第一个用户查询作为报告的用户查询
                     elif message.get('role') == 'user' and not user_query:
-                        user_query = message.get('content', '')
+                        user_query = content
                 
                 if not query_results:
                     return "没有找到可用的查询结果，请先执行查询获取数据。"
@@ -510,25 +654,62 @@ class IntegratedMultiAgentSystem:
                 if self.llm_client is None:
                     return "大语言模型客户端未初始化，无法生成报告。"
                 
-                # 使用大模型生成报告
-                messages = [
+                # 构建报告生成的提示词，确保只包含必要的信息
+                report_prompt = f"""用户查询: {user_query}
+
+查询结果: {chr(10).join(query_results)}
+
+请按照以下Markdown格式生成分析总结报告:
+
+# 分析总结报告
+
+## 1. 查询数据总结分析
+- **核心指标概览**：列出查询结果中的关键数据指标（如平均值、总数、占比等）
+- **数据分布**：描述数据的分布特征（如集中趋势、离散程度等）
+- **关键观察点**：指出数据中的显著特征或异常值
+
+## 2. 数据深度分析
+- **客户群体特征**：分析符合条件的客户的特征
+- **数据分布情况**：分析数据的分布情况
+- **购买行为分析**：分析客户的购买行为特征
+
+## 3. 总结与建议
+### 主要发现
+1. 
+2. 
+3. 
+
+### 业务价值
+- 
+- 
+
+### 行动建议
+1. 
+2. 
+3. 
+
+在报告末尾必须添加'<END>'标记表示任务完成。"""
+                
+                # 直接调用大模型生成报告，使用干净的消息列表
+                report_messages = [
                     {
                         "role": "system",
                         "content": "你是一个专业的数据分析报告生成专家，擅长根据SQL查询结果生成结构化的Markdown分析报告。请根据用户的查询需求和SQL查询结果，生成一份专业、全面的分析总结报告。"
                     },
                     {
                         "role": "user",
-                        "content": f"用户查询: {user_query}\n\n查询结果: {chr(10).join(query_results)}\n\n请按照以下Markdown格式生成分析总结报告:\n\n# 分析总结报告\n\n## 1. 查询数据总结分析\n- **核心指标概览**：列出查询结果中的关键数据指标（如平均值、总数、占比等）\n- **数据分布**：描述数据的分布特征（如集中趋势、离散程度等）\n- **关键观察点**：指出数据中的显著特征或异常值\n\n## 2. 数据深度分析\n- **客户群体特征**：分析符合条件的客户的特征\n- **数据分布情况**：分析数据的分布情况\n- **购买行为分析**：分析客户的购买行为特征\n\n## 3. 总结与建议\n### 主要发现\n1. \n2. \n3. \n\n### 业务价值\n- \n- \n\n### 行动建议\n1. \n2. \n3. \n\n在报告末尾添加'<END>'标记表示任务完成。"
+                        "content": report_prompt
                     }
                 ]
                 
-                response = self.llm_client.chat_completion(messages, temperature=0.3, max_tokens=5000)
+                response = self.llm_client.chat_completion(report_messages, temperature=0.3, max_tokens=5000)
                 
                 if response['success']:
                     return response['content']
                 else:
                     return f"生成报告时发生错误: {response.get('error', '未知错误')}"
             except Exception as e:
+                logger.error(f"生成报告时发生错误: {e}")
                 return f"生成报告时发生错误: {str(e)}"
         
         # 定义Apriori算法查询函数
@@ -591,7 +772,7 @@ class IntegratedMultiAgentSystem:
             "get_database_schema": get_database_schema,  # 现在直接引用全局函数
             "generate_control_group_query": lambda target_query: self._generate_control_group_query(target_query),
             "analyze_customer_profile": self.analyze_customer_profile,  # 调用类方法
-            "generate_final_report": generate_final_report  # 添加生成报告的函数
+            "generate_final_report": self.generate_final_report  # 添加生成报告的函数
         }
         
         # 定义函数配置（用于llm_config）
@@ -719,7 +900,7 @@ class IntegratedMultiAgentSystem:
 
                 """,
                 human_input_mode="NEVER",  # 自动模式
-                max_consecutive_auto_reply=20,  # 减少连续回复次数，防止无限循环
+                max_consecutive_auto_reply=30,  # 减少连续回复次数，防止无限循环
                 is_termination_msg=lambda x: x.get("content", "").strip().endswith("<END>") or "分析报告已生成" in x.get("content", "") or "任务已完成，所有流程顺利结束" in x.get("content", ""),
                 code_execution_config={"use_docker": False},  # 禁用Docker依赖
                 llm_config={
@@ -752,8 +933,9 @@ class IntegratedMultiAgentSystem:
                 logger.error(f"Apriori处理器初始化失败: {str(e)}")
                 self.apriori_agent.apriori_processor = None
         
-      
-    
+        # 注意：AutoGen中AssistantAgent的function_map是只读属性，不能直接赋值
+        # 它应该在初始化时通过参数设置，这里不需要额外设置
+
     @staticmethod
     def end_when_see_end(msg: dict) -> bool:
         """当看到结束信号时终止对话
@@ -796,8 +978,31 @@ class IntegratedMultiAgentSystem:
                 "base_url": os.getenv("OPENAI_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
             },
             system_message=prompts_manager.prompts['group_chat']['manager_prompt'],
-            is_termination_msg=lambda x: x.get("content", "").strip().endswith("<END>") or "分析报告已生成" in x.get("content", "") or "任务已完成，所有流程顺利结束" in x.get("content", "")
+            is_termination_msg=lambda x: x.get("content", "").strip().endswith("<END>") or "分析报告已生成" in x.get("content", "") or "任务已完成，所有流程顺利结束" in x.get("content", ""),
+            max_consecutive_auto_reply=10
         )
+        
+        # 添加report_must_contain标志属性
+        self.group_chat_manager.report_must_contain = False
+        
+        # 重写GroupChatManager的方法，仅实现每次对话轮次的打印，不直接生成报告
+        original_generate_reply = self.group_chat_manager.generate_reply
+        
+        def custom_generate_reply(messages=None, sender=None, **kwargs):
+            # 计算当前对话轮次：len(self.group_chat_manager._oai_messages) 表示已发送的消息数
+            # 每两条消息（一条发送，一条回复）构成一个轮次
+            current_round = len(self.group_chat_manager._oai_messages) // 2 + 1
+            max_round = self.group_chat.max_round
+            
+            print(f"\n=== 当前对话轮次: {current_round} ===")
+            logger.info(f"=== 当前对话轮次: {current_round} ===,发言人: {sender.name if sender else '未知'}")
+            
+            # 不在这里生成报告，统一由dynamic_termination_msg函数处理
+            
+            return original_generate_reply(messages=messages, sender=sender, **kwargs)
+        
+        # 应用自定义方法
+        self.group_chat_manager.generate_reply = custom_generate_reply
     
     def process_query(self, query: str) -> Dict[str, Any]:
         """处理用户查询，利用AutoGen的智能体对话协议实现自动协作
@@ -826,35 +1031,54 @@ class IntegratedMultiAgentSystem:
             # 对话轮次计数器
             round_count = 0
             
-            # 自定义终止条件函数，添加动态轮次检测
+            # 自定义终止条件函数，添加动态轮次检测和打印
             def dynamic_termination_msg(msg):
                 nonlocal round_count
                 round_count += 1
                 
-                # 检查是否接近最大轮次
-                if round_count >= self.group_chat.max_round - 2:
-                    logger.info(f"对话轮次({round_count})接近最大值({self.group_chat.max_round})，将触发最终报告生成")
-                    # 在接近最大轮次时，自动调用生成最终报告
-                    if hasattr(self.user_proxy, 'function_map') and 'generate_final_report' in self.user_proxy.function_map:
-                        try:
-                            # 调用生成最终报告函数
-                            self.user_proxy.function_map['generate_final_report']()
-                        except Exception as e:
-                            logger.error(f"自动生成最终报告时出错: {e}")
+                # 打印当前对话轮次
+                print(f"\n=== 对话轮次 {round_count} ===")
                 
-                # 调用原始终止条件
-                return original_termination_msg(msg)
-            
+                # 调用原始终止条件，先检查是否已终止
+                is_terminated = original_termination_msg(msg)
+                if is_terminated:
+                    return True
+                
+                # 检查是否接近最大轮次，只触发一次
+                if round_count == (self.group_chat.max_round - 3):
+                    logger.info(f"对话轮次({round_count})接近最大值({self.group_chat.max_round})，将触发最终报告生成")
+                    
+                    # 设置报告必须生成标志
+                    self.group_chat_manager.report_must_contain = True
+                    
+                    # 直接调用实例方法生成报告，确保正确访问self上下文
+                    try:
+                        report = self.generate_final_report()
+                        print("\n=== 最终报告已生成 ===")
+                        round_count = 0  # 重置轮次计数器
+                        logger.info(report)
+                        # 将报告添加到群组聊天消息中
+                        self.group_chat.messages.append({
+                            'name': 'user_proxy',
+                            'role': 'user',  # 使用user角色，避免assistant角色可能导致的tool_calls问题
+                            'content': report
+                        })
+                        # 生成报告后立即终止对话
+                        logger.info(f"报告已生成，对话将终止")
+                        return True
+                    except Exception as e:
+                        logger.error(f"自动生成最终报告时出错: {e}")
+                
+                # 返回原始终止条件结果
+                return is_terminated           
             # 设置动态终止条件
-            self.group_chat_manager._is_termination_msg = dynamic_termination_msg
-            
+            self.group_chat_manager._is_termination_msg = dynamic_termination_msg        
             # 使用AutoGen的智能体对话协议处理查询
             response = self.user_proxy.initiate_chat(
                 self.group_chat_manager,
                 message=query,
                 silent=True  # 静默模式，不打印中间过程
             )
-            
             # 获取最终响应
             final_response = response.chat_history[-1]['content'] if response.chat_history else "未获取到响应"
             

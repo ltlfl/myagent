@@ -49,6 +49,7 @@ def default_state():
         "enhanced_query": "",
         "generated_sql": "",
         "initial_sql": "",
+        "database_schema": "",
         "refined_sql": "",
         "execution_result": {},
         "explanation": "",
@@ -65,6 +66,7 @@ def default_state():
 
 class Text2SQLState(TypedDict):
     original_query: str
+    database_schema: str
     enhanced_query: str
     generated_sql: str
     initial_sql: str
@@ -128,9 +130,9 @@ class Text2SQLProcessorLangGraph:
             )
 
             self.model_coder = ChatOpenAI(
-                model="qwen3-coder-30b-a3b-instruct",
-                openai_api_key= "sk-820e321dee794acea8332b3ce2e6abc5",
-                openai_api_base=self.openai_api_base,
+                model="glm-4.6",
+                openai_api_key= "dd3d3d95741d4f5fa3b37d1461c98952.kys7uzxeDKdxEC1a",
+                openai_api_base='https://open.bigmodel.cn/api/paas/v4',
                 temperature=0.1
             )
 
@@ -250,6 +252,7 @@ class Text2SQLProcessorLangGraph:
             
             # 添加节点
             self.graph.add_node("enhance_query", self._enhance_query_node)
+            self.graph.add_node("get_database_schema", self._get_database_schema_node)
             self.graph.add_node("generate_sql", self._generate_sql_node)
             self.graph.add_node("validate_sql", self._validate_sql_node)
             self.graph.add_node("refine_sql", self._refine_sql_node)
@@ -262,7 +265,9 @@ class Text2SQLProcessorLangGraph:
             self.graph.set_entry_point("enhance_query")
             
             # 添加边
-            self.graph.add_edge("enhance_query", "generate_sql")
+            self.graph.add_edge("enhance_query", "get_database_schema")
+            self.graph.add_edge("get_database_schema", "generate_sql")
+
             self.graph.add_edge("generate_sql", "validate_sql")
             self.graph.add_edge("validate_sql", "refine_sql")  # 先优化SQL
             self.graph.add_edge("refine_sql", "execute_sql")  # 然后执行优化后的SQL
@@ -287,6 +292,98 @@ class Text2SQLProcessorLangGraph:
         except Exception as e:
             logger.error(f"LangGraph工作流初始化失败: {e}")
             raise
+    
+    def _get_database_schema_node(self, state: Text2SQLState) -> Dict[str, Any]:
+        """获取数据库表结构信息，为生成SQL提供表格信息"""
+        try:
+            # 导入数据库管理器
+            from utils.database import db_manager
+            
+            # 从state中获取可能的table_name，或使用None获取所有表信息
+            table_name = state.get('table_name')
+            
+            # 首先获取数据库中所有表名
+            all_tables = db_manager.get_all_tables()
+            
+            if table_name:
+                # 检查表是否存在
+                if table_name not in all_tables:
+                    # 如果表不存在，返回所有可用表名供参考
+                    available_tables = "，".join(all_tables[:10])
+                    schema_info = f"未找到表 '{table_name}'。数据库中可用表包括：{available_tables}"
+                else:
+                    # 获取特定表的结构
+                    table_schema = db_manager.get_table_schema(table_name)
+                    if table_schema:
+                        schema_info = f"表 {table_name} 结构：\n"
+                        for column in table_schema:
+                            schema_info += f"- {column['column_name']} ({column['data_type']})"
+                            if column['column_key'] == 'PRI':
+                                schema_info += " [主键]"
+                            if column['is_nullable'] == 'NO':
+                                schema_info += " [非空]"
+                            if column['column_comment']:
+                                schema_info += f" - {column['column_comment']}"
+                            schema_info += "\n"
+                    else:
+                        schema_info = f"表 {table_name} 结构为空"
+            else:
+                # 获取所有表的结构概览
+                if all_tables:
+                    schema_info = "数据库表结构概览：\n"
+                    schema_info += f"总表数：{len(all_tables)}\n\n"
+                    
+                    # 查找包含风险相关字段的表
+                    risk_tables = []
+                    for table in all_tables[:15]:  # 限制检查前15个表
+                        try:
+                            table_schema = db_manager.get_table_schema(table)
+                            # 检查是否包含风险相关字段
+                            risk_fields = [col for col in table_schema if 
+                                        'risk' in col['column_name'].lower() or 
+                                        'overdue' in col['column_name'].lower() or
+                                        'level' in col['column_name'].lower()]
+                            if risk_fields:
+                                risk_tables.append((table, risk_fields))
+                        except:
+                            continue
+                    
+                    if risk_tables:
+                        schema_info += "包含风险相关字段的表：\n"
+                        for table, fields in risk_tables:
+                            schema_info += f"\n表 {table}：\n"
+                            for field in fields:
+                                schema_info += f"  - {field['column_name']} ({field['data_type']})\n"
+                    
+                    # 显示所有表的结构概览
+                    schema_info += "\n所有表结构概览：\n"
+                    for table in all_tables[:15]:  # 限制显示前10个表
+                        table_schema = db_manager.get_table_schema(table)
+                        schema_info += f"\n表 {table} 结构：\n"
+                        for column in table_schema[:10]:  # 每个表显示前5个字段
+                            schema_info += f"  - {column['column_name']} ({column['data_type']})"
+                            if column['column_key'] == 'PRI':
+                                schema_info += " [主键]"
+                            schema_info += "\n"
+                        if len(table_schema) > 5:
+                            schema_info += f"  ... 还有 {len(table_schema) - 5} 个字段\n"
+                    
+                    if len(all_tables) > 10:
+                        schema_info += f"\n... 还有 {len(all_tables) - 10} 个表未显示"
+                else:
+                    schema_info = "数据库中没有表"
+            
+            # 始终返回字典格式，与其他节点保持一致
+            return {
+                'database_schema': schema_info
+            }
+        except Exception as e:
+            logger.error(f"获取数据库结构出错: {e}")
+            # 异常情况也返回字典格式
+            return {
+                'error': f"获取数据库结构异常: {str(e)}",
+                'success': False
+            }
     
     def _enhance_query_node(self, state: Text2SQLState) -> Dict[str, Any]:
         """增强查询节点，处理会话历史和实体信息"""
@@ -348,21 +445,24 @@ class Text2SQLProcessorLangGraph:
         """生成SQL节点"""
         try:
             enhanced_question = state.get('enhanced_query', '')
+            database_schema = state.get('database_schema', '')
+
             target_sql = state.get('target_sql_part', None)  # 从target_sql_part字段获取
             empty_result = state.get('empty_result', False)  # 检查是否因为结果为空而重试
             retry_count = state.get('retry_count', 0)
             logger.info(f"_generate_sql_node对照组获取目标SQL: {target_sql}")
             
-            # 获取数据库表信息，确保LLM使用正确的字段名
-            table_info_json_str = self.get_table_info()
-            #print(f"&&&&&&&&&&生成sql语句结构信息: {table_info_json_str}&&&&&&&&&&&&&")没有问题
+            # 获取数据库表信息，优先使用state中的database_schema，否则使用get_table_info()
+            table_info = database_schema
+            if not table_info:
+                table_info = self.get_table_info()
             
             # 准备提示词参数，包含表结构信息
             prompt_params = {
                 "question": enhanced_question,
                 "top_k": None,
                 "target_sql_part": "请在原始SQL的结构上根据问题直接修改，格式生成新的SQL语句。要求两个SQL语句是严格的对照组，除了关键问题有区别外所有结构必须保持完全一致。原始SQL:\n" + target_sql if target_sql else "",
-                "table_info": f"\n\n生成的SQL必须严格遵守数据库表结构信息，不能包含任何不存在的字段或表名。数据库表结构信息：\n{table_info_json_str}" if table_info_json_str else ""
+                "table_info": f"\n\n生成的SQL必须严格遵守数据库表结构信息，不能包含任何不存在的字段或表名。数据库表结构信息：\n{table_info}" if table_info else ""
             }
             
             # 如果是因为查询结果为空而重试，添加额外提示要求LLM放松查询条件
