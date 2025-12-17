@@ -88,6 +88,9 @@ class My_Apriori_ProcessorLangGraph:
     My_Apriori_ProcessorLangGraph - 基于LangGraph实现的Apriori对数据库内容进行规则挖掘
     """
     
+    # 类级缓存变量，用于存储数据库表信息，避免重复查询
+    _table_info_cache = None
+    
     def __init__(self, db_uri: Optional[str] = None, model_name: str = "qwen-plus"):
         """
         初始化My_Apriori_ProcessorLangGraph
@@ -655,11 +658,18 @@ class My_Apriori_ProcessorLangGraph:
     def get_table_info(self) -> str:
         """
         获取数据库表信息
+        使用类级缓存避免重复查询数据库
         
         Returns:
             str: 表信息的JSON字符串
         """
         try:
+            # 检查缓存是否存在
+            if My_Apriori_ProcessorLangGraph._table_info_cache is not None:
+                logger.info("使用缓存的数据库表结构信息")
+                return My_Apriori_ProcessorLangGraph._table_info_cache
+            
+            logger.info("缓存不存在，从数据库获取表结构信息")
             # 导入数据库管理器
             from utils.database import db_manager
             
@@ -680,7 +690,10 @@ class My_Apriori_ProcessorLangGraph:
                 'relationships': []
             }
             
-            return json.dumps(table_info_json, ensure_ascii=False)
+            # 将结果存入缓存
+            table_info_str = json.dumps(table_info_json, ensure_ascii=False)
+            My_Apriori_ProcessorLangGraph._table_info_cache = table_info_str
+            return table_info_str
 
         except Exception as e:
             logger.error(f"获取表信息失败: {e}")
@@ -694,7 +707,7 @@ class My_Apriori_ProcessorLangGraph:
             }
             return json.dumps(error_json, ensure_ascii=False)
     
-    def process_query(self, question: str, target_sql: str = None, session_id: str = 'default') -> Dict[str, Any]:
+    async def process_query(self, question: str, target_sql: str = None, session_id: str = 'default') -> Dict[str, Any]:
         """
         处理自然语言查询（保持与原始接口相同）
         
@@ -720,7 +733,7 @@ class My_Apriori_ProcessorLangGraph:
             })
             
             # 执行工作流
-            result = self.app.invoke(initial_state)
+            result = await self.app.ainvoke(initial_state)
             
             # 构建与原始处理器相同格式的响应
             if result.get('success', False):

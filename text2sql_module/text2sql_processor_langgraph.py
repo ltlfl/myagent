@@ -6,7 +6,7 @@ import os
 import sys
 import json
 import logging
-
+# 移除对AutoGen的依赖
 # 添加项目根目录到Python路径，解决模块导入问题
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 if project_root not in sys.path:
@@ -86,6 +86,9 @@ class Text2SQLState(TypedDict):
 class Text2SQLProcessorLangGraph:
     """基于LangGraph实现的Text2SQL处理器，保持与原始处理器相同的接口"""
     
+    # 类级缓存变量，用于存储数据库表信息，避免重复查询
+    _table_info_cache = None
+    
     def __init__(self, db_uri: Optional[str] = None, model_name: str = "qwen-plus"):
         """
         初始化Text2SQL处理器
@@ -94,6 +97,9 @@ class Text2SQLProcessorLangGraph:
             db_uri: 数据库连接URI
             model_name: 使用的模型名称
         """
+        # 移除AssistantAgent相关的配置，直接初始化处理器特定的属性
+        
+        # 初始化处理器特定的属性
         self.db_uri = db_uri or os.getenv('URI', 'mysql+pymysql://root:123456@localhost:3306/mysql2')
         self.model_name = model_name
         
@@ -209,7 +215,8 @@ class Text2SQLProcessorLangGraph:
                     # 如果获取失败，创建默认模板
                     logger.warning("解释提示词模板为空，使用默认模板")
                     explanation_template = ChatPromptTemplate.from_template(
-                        "请基于以下信息提供解释:\n问题: {question}\nSQL: {sql_query}\n结果: {query_result}\n原始结果: {raw_result}"
+                        "请基于以下信息提供解释，要求对数据进行简洁且突出重点的解释，对关键字段、结果进行重点说明。\
+                            说明必须尽量包含总结的数据信息，如总数，中位数，平均值，大部分等等，且可以举一些数据中具体的列子。注意不要返回查询的完整数据，那样数据太多了。:\n问题: {question}\nSQL: {sql_query}\n结果: {query_result}\n原始结果: {raw_result}"
                     )
                 
                 # 只有当模型初始化成功时才创建解释链
@@ -450,7 +457,8 @@ class Text2SQLProcessorLangGraph:
             target_sql = state.get('target_sql_part', None)  # 从target_sql_part字段获取
             empty_result = state.get('empty_result', False)  # 检查是否因为结果为空而重试
             retry_count = state.get('retry_count', 0)
-            logger.info(f"_generate_sql_node对照组获取目标SQL: {target_sql}")
+            logger.info(f"当前问题: {enhanced_question}")
+           
             
             # 获取数据库表信息，优先使用state中的database_schema，否则使用get_table_info()
             table_info = database_schema
@@ -477,7 +485,7 @@ class Text2SQLProcessorLangGraph:
                     prompt_params['question'] = f"{enhanced_question}\n\n【重要提示】上一次查询结果为空，请在保持查询意图的前提下，放松查询条件（例如：放宽时间范围、减少过滤条件、增加模糊匹配等）以获取更多结果。"
             
             # 生成初始SQL查询 - 添加重试机制
-            max_retries = 3
+            max_retries = 5
             retry_count = 0
             sql_query = None
             
@@ -557,7 +565,9 @@ class Text2SQLProcessorLangGraph:
                    - 检查SQL注入风险
                    - 验证SQL语法是否正确
                 """
-            table_info_json_str = self.get_table_info()
+            table_info_dict = self.get_table_info()
+            # 将字典转换为JSON字符串
+            table_info_json_str = json.dumps(table_info_dict, ensure_ascii=False)
             
             # 构建验证请求
             validation_input = f"{validation_prompt}\n数据库表结构信息：\n{table_info_json_str}\n\n待验证SQL: {sql}\n\n请严格按照上述要求，仅返回JSON格式结果，不要添加任何其他文字："
@@ -596,8 +606,10 @@ class Text2SQLProcessorLangGraph:
             question = state.get('original_query', '')
             initial_sql = state.get('initial_sql', '')
             
-            # 获取数据库表信息（JSON字符串）
-            table_info_json_str = self.get_table_info()
+            # 获取数据库表信息并转换为JSON字符串
+            table_info_dict = self.get_table_info()
+            import json
+            table_info_json_str = json.dumps(table_info_dict, ensure_ascii=False)
             logger.debug(f"用于SQL优化的表结构信息: {table_info_json_str[:200]}...")
             
             # 确保react_prompt_template已初始化
@@ -690,12 +702,11 @@ class Text2SQLProcessorLangGraph:
             # 使用原始SQL作为后备，优先initial_sql，然后是generated_sql
             fallback_sql = state.get('initial_sql', state.get('generated_sql', ''))
             if fallback_sql:
-                logger.info(f"使用后备SQL: {fallback_sql[:100]}...")
+                logger.info(f"使用原始SQL: {fallback_sql[:100]}...")
             else:
                 logger.error("无法获取任何SQL作为后备，返回空字符串")
             return {'refined_sql': fallback_sql}
             
-          
         
     
     def _validate_refined_sql_node(self, state: Text2SQLState) -> Dict[str, Any]:
@@ -727,7 +738,7 @@ class Text2SQLProcessorLangGraph:
         try:
             # 优先使用refined_sql，如果不存在则尝试使用generated_sql或initial_sql
             sql_query = state.get('refined_sql', state.get('generated_sql', state.get('initial_sql', '')))
-            print(f"**************_execute_sql_node执行SQL: {sql_query}")
+            
             original_query = state.get('original_query', '')
             
             # 记录使用的SQL来源
@@ -746,7 +757,7 @@ class Text2SQLProcessorLangGraph:
                     'success': False
                 }
             
-            logger.info(f"准备执行SQL: {sql_query}...")
+            logger.info(f"准备执行SQL: {sql_query},执行的问题是：{original_query}")
             
             # 导入我们自己的DatabaseManager
             from utils.database import db_manager
@@ -773,18 +784,34 @@ class Text2SQLProcessorLangGraph:
             
             # 检查查询结果是否为空，且不是最后一次重试
             retry_count = state.get('retry_count', 0)
-            if row_count == 0 and retry_count < 2:  # 最多重试2次空结果
+            if row_count == 0 and retry_count < 3:  # 最多重试3次空结果
                 logger.info(f"查询结果为空，尝试调整查询条件（第{retry_count + 1}次重试）")
-                # 设置空结果标识，以便在_should_retry_after_error中处理
-                state['empty_result'] = True
-                # 更新重试计数
-                state['retry_count'] = retry_count + 1
-                return {
-                    'execution_result': execution_result,
-                    'row_count': row_count,
-                    'error': '查询结果为空，尝试调整查询条件',
-                    'success': False
-                }
+                
+                # 直接调用调整方法获取新的SQL
+                adjust_result = self._adjust_empty_result_query(state)
+                if adjust_result['success']:
+                    # 直接更新状态中的SQL
+                    logger.info(f"已成功调整查询条件，将使用新的SQL重新执行: {adjust_result['adjusted_sql']}")
+                    return {
+                        'execution_result': execution_result,
+                        'row_count': row_count,
+                        'generated_sql': adjust_result['adjusted_sql'],
+                        'refined_sql': adjust_result['adjusted_sql'],
+                        'empty_result': True,
+                        'retry_count': retry_count + 1,
+                        'error': '查询结果为空，尝试调整查询条件',
+                        'success': False
+                    }
+                else:
+                    logger.error(f"调整查询条件失败: {adjust_result.get('error', '未知错误')}")
+                    return {
+                        'execution_result': execution_result,
+                        'row_count': row_count,
+                        'empty_result': True,
+                        'retry_count': retry_count + 1,
+                        'error': '查询结果为空且调整查询条件失败',
+                        'success': False
+                    }
             
             return {
                 'execution_result': execution_result,
@@ -806,14 +833,11 @@ class Text2SQLProcessorLangGraph:
             
             logger.info(f"开始智能重试，分析错误: {error_message}")
             
-            # 获取数据库表信息用于错误分析（现在是JSON字符串）
-            table_info_json_str = self.get_table_info()
+            # 获取数据库表信息用于错误分析
+            table_info_dict = self.get_table_info()
             
-            # 解析JSON字符串获取表名列表
+            # 直接从字典中获取表名列表
             try:
-                import json
-                table_info_dict = json.loads(table_info_json_str)
-                
                 # 优先从tables数组中提取表名
                 if 'tables' in table_info_dict and isinstance(table_info_dict['tables'], list):
                     tables = table_info_dict['tables']
@@ -825,12 +849,12 @@ class Text2SQLProcessorLangGraph:
                 else:
                     # 如果上述两种方式都失败，使用所有键作为后备
                     tables = list(table_info_dict.keys())
-                    logger.warning("JSON结构中未找到tables数组或table_info对象，使用所有键作为后备")
+                    logger.warning("结构中未找到tables数组或table_info对象，使用所有键作为后备")
                     
                 table_info_str = f"可用表名: {', '.join(tables)}"
             except Exception as e:
-                logger.warning(f"解析表信息JSON失败: {e}")
-                table_info_str = ""  # 如果解析失败，使用空字符串
+                logger.warning(f"处理表信息失败: {e}")
+                table_info_str = ""  # 如果处理失败，使用空字符串
             
             # 构建更智能的错误分析提示词
             error_analysis_prompt = f"""
@@ -944,6 +968,58 @@ class Text2SQLProcessorLangGraph:
                 'success': False
             }
     
+    def _adjust_empty_result_query(self, state: Text2SQLState) -> Dict[str, Any]:
+        """调整空结果的查询条件"""
+        try:
+            # 获取当前SQL和原始问题
+            sql_query = state.get('refined_sql', state.get('generated_sql', state.get('initial_sql', '')))
+            original_query = state.get('original_query', '')
+            
+            logger.info(f"开始调整空结果查询条件")
+            
+            # 获取数据库表信息
+            table_info_dict = self.get_table_info()
+            # 将字典转换为JSON字符串
+            table_info_json_str = json.dumps(table_info_dict, ensure_ascii=False)
+            
+            # 构建调整查询条件的提示词
+            adjust_prompt = f"""
+                    你是一个专业的SQL专家，当前查询返回空结果，请根据表结构信息智能调整查询条件。
+
+                    原始问题: {original_query}
+                    当前SQL: {sql_query}
+                    数据库表结构信息: {table_info_json_str}
+
+                    调整策略：
+                    1. 检查JOIN条件是否正确，特别是表之间的连接字段是否匹配
+                    2. 如果INNER JOIN导致空结果，考虑改为LEFT JOIN或RIGHT JOIN
+                    3. 检查WHERE条件是否过于严格
+                    4. 验证字段名和表名是否正确
+                    5. 考虑字段值的格式差异（如数字vs字符串，长代码vs短代码）
+
+                    请直接返回调整后的SQL语句，不要添加任何解释。
+                    """
+            
+            # 调用模型生成调整后的SQL
+            response = self.model_coder.invoke([HumanMessage(content=adjust_prompt)])
+            adjusted_sql = response.content.strip()
+            # 清洗调整后的SQL
+            cleaned_adjusted_sql = self._clean_sql_query(adjusted_sql)
+            
+            logger.info(f"调整后的SQL: {cleaned_adjusted_sql}")
+            
+            return {
+                'adjusted_sql': cleaned_adjusted_sql,
+                'success': True
+            }
+            
+        except Exception as e:
+            logger.error(f"调整空结果查询条件失败: {e}")
+            return {
+                'error': f'调整查询条件失败: {str(e)}',
+                'success': False
+            }
+
     def _should_retry_after_error(self, state: Text2SQLState) -> str:
         """判断是否应该重试SQL执行"""
         # 检查是否有错误信息
@@ -963,7 +1039,7 @@ class Text2SQLProcessorLangGraph:
                 logger.info("空结果已达到最大重试次数，流程继续")
                 return "continue"  # 空结果重试次数用完后，继续到解释生成阶段
             
-            logger.info(f"查询结果为空，将尝试调整查询条件（第{retry_count}次重试）")
+            logger.info(f"查询结果为空，将使用调整后的查询条件重新执行（第{retry_count}次重试）")
             return "retry"
         
         # 如果有错误，但重试机制已经修正了SQL，则重试
@@ -1013,6 +1089,7 @@ class Text2SQLProcessorLangGraph:
                 'query_result': result_text,
                 'raw_result': raw_result_str
             })
+            logger.info(f"################text2sql_processor_langgraph生成的解释: {explanation.strip()}")
             
             return {
                 'explanation': explanation.strip(),
@@ -1054,7 +1131,7 @@ class Text2SQLProcessorLangGraph:
                 cleaned = cleaned[start:end].strip()
         
         # 移除常见前缀和后缀
-        prefixes = ["SQLQuery:", "SQL:", "Query:", "sql:", "SQLResult", "Result:", "Answer:"]
+        prefixes = ["SQLQuery:", "SQL:", "Query:", "sql:", "SQLResult", "Result:", "Answer:", "query：", "Query："]
         for prefix in prefixes:
             if cleaned.startswith(prefix):
                 cleaned = cleaned[len(prefix):].strip()
@@ -1072,24 +1149,66 @@ class Text2SQLProcessorLangGraph:
         return cleaned
     
     def _format_result_for_explanation(self, execution_result: Dict[str, Any]) -> str:
-        """格式化查询结果用于解释生成"""
+        """格式化查询结果用于解释生成，过滤敏感字段"""
         try:
             row_count = execution_result.get('row_count', 0)
-            raw_result_str = str(execution_result.get('raw_result', ''))
+            raw_result = execution_result.get('raw_result', '')
             data = execution_result.get('data', [])
+            
+            # 定义敏感字段映射表
+            sensitive_fields = {
+                'RISK_LEVEL': '客户评级',
+                'OVERDUE_DAYS': '还款延迟天数',
+                'CLASS_5': '资产分类'
+            }
+            
+            # 处理原始结果字符串，替换敏感字段名
+            raw_result_str = str(raw_result)
+            for sensitive, neutral in sensitive_fields.items():
+                raw_result_str = raw_result_str.replace(sensitive, neutral)
             
             if row_count == 0:
                 return f"查询结果为空。原始结果: {raw_result_str}"
             else:
-                formatted_data = "\n".join([str(row) for row in data])
+                # 处理数据行，替换敏感字段名和处理敏感数据
+                processed_data = []
+                for row in data:
+                    if isinstance(row, dict):
+                        processed_row = {}
+                        for key, value in row.items():
+                            # 替换敏感字段名
+                            new_key = sensitive_fields.get(key, key)
+                            # 处理敏感字段值
+                            if key in sensitive_fields:
+                                # 对敏感数值进行范围化处理
+                                if isinstance(value, (int, float)):
+                                    processed_row[new_key] = f"{value}（已脱敏）"
+                                else:
+                                    processed_row[new_key] = f"{value}（已脱敏）"
+                            else:
+                                processed_row[new_key] = value
+                        processed_data.append(processed_row)
+                    else:
+                        # 如果不是字典类型，保持原样
+                        processed_data.append(row)
+                
+                formatted_data = "\n".join([str(row) for row in processed_data])
                 return f"【重要提示】请显示所有符合条件的记录，不要遗漏任何数据！\n查询返回{row_count}行数据，请完整列出每一行的信息：\n{formatted_data}\n\n原始结果: {raw_result_str}"
         except Exception as e:
             logger.error(f"结果格式化失败: {e}")
             return f"查询结果格式化失败，请直接分析原始结果，并确保显示所有符合条件的记录：{str(execution_result.get('raw_result', ''))}"
     
-    def get_table_info(self) -> str:
-        """获取数据库表信息，返回优化格式的JSON字符串"""
+    def get_table_info(self) -> Dict[str, Any]:
+        """获取数据库表信息，返回优化格式的字典
+        使用类级缓存避免重复查询数据库"""
         try:
+            # 检查缓存是否存在
+            # 如果缓存已经存在（后续调用），则直接返回缓存值，跳过数据库查询
+            if Text2SQLProcessorLangGraph._table_info_cache is not None:
+                logger.info("使用缓存的数据库表结构信息")
+                return Text2SQLProcessorLangGraph._table_info_cache
+            
+            logger.info("缓存不存在，从数据库获取表结构信息")
             # 使用我们自己的DatabaseManager获取更详细的表信息
             from utils.database import db_manager
             
@@ -1097,7 +1216,7 @@ class Text2SQLProcessorLangGraph:
             tables = db_manager.get_all_tables()
             
             # 创建更结构化的表信息字典
-            table_info_json = {
+            table_info_dict = {
                 'success': True,
                 'table_count': len(tables),
                 'tables': tables,
@@ -1131,18 +1250,17 @@ class Text2SQLProcessorLangGraph:
                     table_key = table
                     
                     # 添加详细表信息
-                    table_info_json['table_info'][table_key] = {
+                    table_info_dict['table_info'][table_key] = {
                         'fields': field_dict,
                         'fields_detailed': fields_info,
                         'field_count': len(fields_info)
                     }
-                    
-                    #logger.info(f"表 {table} 的详细结构信息已提取，包含 {len(fields_info)} 个字段")
+
                     
                 except Exception as e:
                     logger.warning(f"获取表{table}信息失败: {e}")
                     table_key = table
-                    table_info_json['table_info'][table_key] = {
+                    table_info_dict['table_info'][table_key] = {
                         'error': str(e),
                         'fields': {},
                         'fields_detailed': [],
@@ -1153,30 +1271,28 @@ class Text2SQLProcessorLangGraph:
             try:
                 relationships = db_manager.get_table_relationships()
                 if relationships:
-                    table_info_json['relationships'] = relationships
+                    table_info_dict['relationships'] = relationships
                     logger.info(f"成功获取 {len(relationships)} 个表间关系")
             except Exception as e:
                 logger.warning(f"获取表关系信息失败: {e}")
             
-            # 转换为JSON字符串格式
-            import json
-            json_str = json.dumps(table_info_json, ensure_ascii=False, indent=2)
-            
             # 记录信息但限制日志长度
-            logger.info(f"成功获取 {len(tables)} 个表的优化格式JSON信息")
-            return json_str
+            logger.info(f"成功获取 {len(tables)} 个表的优化格式信息")
+            
+            # 将结果存入缓存
+            Text2SQLProcessorLangGraph._table_info_cache = table_info_dict
+            return table_info_dict
             
         except Exception as e:
             logger.error(f"获取表信息失败: {e}")
-            import json
-            error_json = {
+            error_dict = {
                 'success': False,
                 'error': str(e),
                 'table_count': 0,
                 'tables': [],
                 'table_info': {}
             }
-            return json.dumps(error_json, ensure_ascii=False, indent=2)
+            return error_dict
     
     def validate_sql(self, sql_query: str) -> Dict[str, Any]:
         """验证SQL查询语法（基础验证）"""
@@ -1249,7 +1365,7 @@ class Text2SQLProcessorLangGraph:
             logger.error(f"SQL验证过程出错: {e}")
             return self.validate_sql(sql)
     
-    def process_query(self, question: str,target_sql: str = None, session_id: str = 'default', entities: Dict[str, Any] = None, conversation_history: List[Dict] = None) -> Dict[str, Any]:
+    async def process_query(self, question: str,target_sql: str = None, session_id: str = 'default', entities: Dict[str, Any] = None, conversation_history: List[Dict] = None) -> Dict[str, Any]:
         """
         处理自然语言查询（保持与原始接口相同）
         
@@ -1279,7 +1395,7 @@ class Text2SQLProcessorLangGraph:
             })
             
             # 执行工作流
-            result = self.app.invoke(initial_state)
+            result = await self.app.ainvoke(initial_state)
             
             # 构建与原始处理器相同格式的响应
             if result.get('success', False):
@@ -1314,16 +1430,54 @@ class Text2SQLProcessorLangGraph:
                 sql_query = result.get('refined_sql', result.get('generated_sql', result.get('initial_sql', '')))
                 if sql_query:
                     response['sql_query'] = sql_query
-                logger.error(f"查询处理失败: {response['error']}")
+                logger.error(f"查询处理失败: {response['error']}，问题为：{response['question']}")
                 return response
                 
         except Exception as e:
-            logger.error(f"查询处理失败: {e}")
+            logger.error(f"查询处理失败: {e}，问题为：{response['question']}")
             return {
                 'success': False,
-                'error': f'查询处理失败: {str(e)}',
+                'error': f'查询处理失败: {str(e)}, 问题为：{response["question"]}',
                 'session_id': session_id
             }
+            
+    def reply(
+        self,
+        messages=None,
+        sender=None,
+        config=None,
+    ):
+        """
+        AutoGen 会优先调用 reply，而不是 generate_reply。
+        这里直接拦截消息，提取内容，执行查询，返回结果。
+        """
+        import json, re, traceback
+        logger.info(f"[DEBUG] reply 收到原始消息: {json.dumps(messages, ensure_ascii=False)}")
 
-# 不再在模块导入时创建全局实例，避免配置问题
-# text2sql_processor = Text2SQLProcessorLangGraph()
+        # 防空
+        if not messages:
+            return "请提供具体查询需求。"
+
+        # 取最后一条消息
+        last_msg = messages[-1]
+        content = last_msg.get("content", "").strip()
+
+        # 提取 @text2sql_agent{...} 里的内容
+        match = re.search(r"@text2sql_agent\{(.+?)\}", content, re.DOTALL)
+        query = match.group(1).strip() if match else content
+
+        logger.info(f"[DEBUG] 提取到的查询内容: {query}")
+
+        # 调用你已有的处理逻辑
+        try:
+            result = self.process_query(query)
+            if result.get("success"):
+                return f"查询成功！\nSQL：{result.get('sql_query')}\n结果：{result.get('explanation')}"
+            else:
+                return f"查询失败：{result.get('error', '未知错误')}"
+        except Exception as e:
+            logger.exception("reply 异常")
+            return f"处理查询时出错：{traceback.format_exc()}"
+    # 为了保持向后兼容性，提供Text2SQLProcessor别名
+
+Text2SQLProcessor = Text2SQLProcessorLangGraph

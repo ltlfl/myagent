@@ -3,8 +3,12 @@
 """
 AutoGen多智能体协作系统
 利用AutoGen的智能体对话协议实现Text2SQL的自动协作
-简化后的多智能体不再使用customer_agent，仅保留text2sql_agent
-添加apriori_agent，用于处理用户先验知识
+智能体设计：
+- user_proxy: 负责接收用户请求并协调智能体完成任务
+- decision_agent: 负责分析用户需求，决定调用哪个专业功能
+专业功能通过处理器实现，而非独立智能体：
+- text2sql_processor: 负责生成和执行SQL查询
+- apriori_processor: 负责处理用户先验知识，通过Apriori算法挖掘多标签共现
 """
 
 import os
@@ -269,8 +273,8 @@ class IntegratedMultiAgentSystem:
             query_results, user_query = [], ""
             for msg in self.group_chat.messages:
                 content = msg.get("content", "")
-                # 只保留 SQL 成功结果
-                if 'SQL查询执行完成:' in content or '查询意图:' in content:
+                # 只保留 SQL 成功结果和 Apriori 分析结果
+                if 'SQL查询执行完成:' in content or '查询意图:' in content or 'Apriori算法执行成功:' in content:
                     
                     query_results.append(content)
                     logger.info(f"添加生成报告查询结果: {content}")
@@ -332,75 +336,7 @@ class IntegratedMultiAgentSystem:
             logger.error(f"生成最终报告时发生异常: {e}")
             return f"生成报告时发生错误: {str(e)}"
            
-#     def generate_final_report(self) -> str:
-#         """生成最终的Markdown格式分析报告"""
-#         try:
-#             print("=" * 80)
-#             print("完整消息结构分析:")
-#             print("=" * 80)
-#             # 检查所有可能的消息容器
-#             print(f"self.group_chat.messages 数量: {len(self.group_chat.messages)}")
-#             print(f"self.group_chat_manager.chat_history 数量: {len(getattr(self.group_chat_manager, 'chat_history', []))}")
-#             print(f"self.group_chat_manager._oai_messages 数量: {len(getattr(self.group_chat_manager, '_oai_messages', []))}")
-#             # 详细分析每个消息容器
-#             for msg_container_name, msg_container in [
-#                 ('group_chat.messages', self.group_chat.messages),
-#                 ('chat_history', getattr(self.group_chat_manager, 'chat_history', [])),
-#                 ('_oai_messages', getattr(self.group_chat_manager, '_oai_messages', []))
-#             ]:
-#                 print(f"\n--- {msg_container_name} 详细内容 ---")
-#                 for i, msg in enumerate(msg_container):
-#                     print(f"消息 {i}:")
-#                     print(f"  类型: {type(msg)}")
-#                     if hasattr(msg, '__dict__'):
-#                         print(f"  属性: {list(msg.__dict__.keys())}")
-#                     print(f"  内容: {str(msg)[:200]}...")
-#                     print("-" * 40)
-#             # 尝试从多个源收集查询结果
-#             query_results = []
-#             user_query = ""
-#             # 方案1: 从 group_chat.messages 收集
-#             for message in self.group_chat.messages:
-#                 if isinstance(message, dict):
-#                     content = message.get('content', '')
-#                     name = message.get('name', '')  # pyright: ignore[reportUnusedVariable, reportUnusedVariable]
-#                     role = message.get('role', '')
-#                 else:
-#                     # 如果不是字典，尝试获取属性
-#                     content = getattr(message, 'content', str(message))
-#                     name = getattr(message, 'name', 'unknown')  # pyright: ignore[reportUnusedVariable]
-#                     role = getattr(message, 'role', 'unknown')
-#                 if 'SQL查询执行完成:' in content or '查询意图:' in content:
-#                     query_results.append(content)
-#                     print(f"[FOUND] 在 group_chat.messages 中找到查询结果!")
-#                 if role == 'user' and not user_query:
-#                     user_query = content
-#             # 方案2: 如果没找到，从 chat_history 收集
-#             if not query_results and hasattr(self.group_chat_manager, 'chat_history'):
-#                 for message in self.group_chat_manager.chat_history:
-#                     content = message.get('content', '')
-#                     if 'SQL查询执行完成:' in content or '查询意图:' in content:
-#                         query_results.append(content)
-#                         print(f"[FOUND] 在 chat_history 中找到查询结果!")
-#             # 方案3: 如果还没找到，从 _oai_messages 收集
-#             if not query_results and hasattr(self.group_chat_manager, '_oai_messages'):
-#                 for message in self.group_chat_manager._oai_messages:
-#                     content = message.get('content', '')
-#                     if 'SQL查询执行完成:' in content or '查询意图:' in content:
-#                         query_results.append(content)
-#                         print(f"[FOUND] 在 _oai_messages 中找到查询结果!")
-                    
-#             print(f"\n最终结果: 找到 {len(query_results)} 个查询结果")
-#             if not query_results:
-#                 return """没有找到可用的查询结果。
-# 调试信息:
-# - 已检查的消息容器: group_chat.messages, chat_history, _oai_messages
-# - 可能的原因: 查询结果存储在不同的消息容器中，或者消息格式与预期不符
-# 建议: 请检查上述完整消息结构，确定查询结果的实际存储位置。"""
-#             # 如果找到了结果，继续生成报告
-#             # ... 原有的报告生成逻辑
-#         except Exception as e:
-#             return f"生成报告时发生错误: {str(e)}"
+
     def _init_autogen_agents(self):
         """初始化AutoGen智能体系统"""
         # 初始化LLM配置 - 配置正确的API基础URL以支持Qwen模型
@@ -425,12 +361,12 @@ class IntegratedMultiAgentSystem:
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "question": {
+                        "query": {
                             "type": "string",
-                            "description": "要执行的SQL查询问题"
+                            "description": "要执行的SQL查询语句"
                         }
                     },
-                    "required": ["question"]
+                    "required": ["query"]
                 }
             },
             "get_database_schema": {
@@ -508,39 +444,17 @@ class IntegratedMultiAgentSystem:
             }
         }
         
-        # 创建Text2SQL智能体
-        self.text2sql_agent = AssistantAgent(
-            name="text2sql_agent",
-            system_message=text2sql_system_message,
-            llm_config={
-                **llm_config,
-                "functions": [function_config["execute_sql_query"], function_config["get_database_schema"]]
-            },
-            max_consecutive_auto_reply=20
-        )
-        
-        # 初始化Text2SQL处理器
+        # 初始化Text2SQL处理器直接作为实例属性
         from text2sql_module.text2sql_processor_langgraph import Text2SQLProcessorLangGraph
-        self.text2sql_agent.text2sql_processor = Text2SQLProcessorLangGraph()
+        self.text2sql_processor = Text2SQLProcessorLangGraph()
         
-        # 创建先验知识智能体
-        self.apriori_agent = AssistantAgent(
-            name="apriori_agent",
-            system_message=apriori_system_message,
-            llm_config={
-                **llm_config,
-                "functions": [function_config["execute_apriori_query"]]
-            },
-            max_consecutive_auto_reply=20
-        )
-        
-        # 初始化Apriori处理器
+        # 初始化Apriori处理器直接作为实例属性
         from text2sql_module.huaxiang_Apriori import My_Apriori_ProcessorLangGraph
+        self.apriori_processor = None
         try:
-            self.apriori_agent.apriori_processor = My_Apriori_ProcessorLangGraph()
+            self.apriori_processor = My_Apriori_ProcessorLangGraph()
         except Exception as e:
             logger.error(f"Apriori处理器初始化失败: {str(e)}")
-            self.apriori_agent.apriori_processor = None
         
         # 创建决策与调度智能体
         self.decision_agent = AssistantAgent(
@@ -549,6 +463,9 @@ class IntegratedMultiAgentSystem:
                 **llm_config,
                 "functions": [
                     function_config["get_database_schema"],
+                    function_config["execute_sql_query"],
+                    function_config["execute_apriori_query"],
+                    function_config["generate_control_group_query"],
                     function_config["generate_final_report"]
                 ]
             },
@@ -564,14 +481,19 @@ class IntegratedMultiAgentSystem:
     def _setup_function_map(self):
         """设置函数映射，集成现有工具"""
         # 定义可用的工具函数
-        def execute_sql_query(question: str) -> str:
+        def execute_sql_query(query: str, question: str = None) -> str:
             """执行SQL查询"""
             try:
+                # 使用提供的查询参数，优先使用query参数
+                actual_query = query if query else question
+                if not actual_query:
+                    return "[参数错误] 必须提供查询内容"
+                
                 # 检查text2sql_processor是否可用
-                if hasattr(self.text2sql_agent, 'text2sql_processor') and self.text2sql_agent.text2sql_processor:
+                if hasattr(self, 'text2sql_processor') and self.text2sql_processor:
                     # 使用text2sql_processor处理自然语言查询
-                    result = self.text2sql_agent.text2sql_processor.process_query(
-                        question=question,
+                    result = self.text2sql_processor.process_query(
+                        question=actual_query,
                         session_id=self.session_id,
                         entities=None,
                         conversation_history=self.conversation_history
@@ -627,10 +549,15 @@ class IntegratedMultiAgentSystem:
                 elif '字段缺失' in error_msg or '查询为空' in error_msg:
                     return f"[数据异常] SQL执行发生异常：{error_msg}，请调整查询条件后重新尝试。"
                 return f"[SQL异常] SQL查询执行异常: {error_msg}。请检查查询条件、表结构或联系系统管理员后重新尝试。"
-        
-        # 
 
-        
+        def generate_control_group_query_wrapper(target_query: str) -> str:
+            """生成对照组查询问题的包装函数，确保返回字符串格式"""
+            result = self._generate_control_group_query(target_query)
+            if result.get('success', False):
+                return f"对照组查询生成成功:\n目标组查询: {result.get('target_query')}\n对照组查询: {result.get('control_query')}"
+            else:
+                return f"[对照组生成失败] {result.get('error', '未知错误')}"
+
         # 定义生成最终报告的函数
         def generate_final_report() -> str:
             """生成最终的Markdown格式分析报告"""
@@ -717,9 +644,9 @@ class IntegratedMultiAgentSystem:
             """执行Apriori算法查询，挖掘多标签共现规则"""
             try:
                 # 检查apriori_processor是否可用
-                if hasattr(self.apriori_agent, 'apriori_processor') and self.apriori_agent.apriori_processor:
+                if hasattr(self, 'apriori_processor') and self.apriori_processor:
                     # 使用apriori_processor处理自然语言查询
-                    result = self.apriori_agent.apriori_processor.process_query(
+                    result = self.apriori_processor.process_query(
                         question=question,
                         session_id=self.session_id
                     )
@@ -770,7 +697,7 @@ class IntegratedMultiAgentSystem:
             "execute_sql_query": execute_sql_query,
             "execute_apriori_query": execute_apriori_query,  # 添加Apriori算法查询函数
             "get_database_schema": get_database_schema,  # 现在直接引用全局函数
-            "generate_control_group_query": lambda target_query: self._generate_control_group_query(target_query),
+            "generate_control_group_query": generate_control_group_query_wrapper,
             "analyze_customer_profile": self.analyze_customer_profile,  # 调用类方法
             "generate_final_report": self.generate_final_report  # 添加生成报告的函数
         }
@@ -918,20 +845,20 @@ class IntegratedMultiAgentSystem:
                 function_map=function_map
             )
         
-        # 智能体已经在_init_autogen_agents方法中创建完成，这里只需要确保处理器可用
+        # 检查处理器是否可用
         # 检查Text2SQL处理器
-        if not hasattr(self.text2sql_agent, 'text2sql_processor') or self.text2sql_agent.text2sql_processor is None:
-            from agents.text2sql_agent import Text2SQLProcessorLangGraph
-            self.text2sql_agent.text2sql_processor = Text2SQLProcessorLangGraph()
+        if not hasattr(self, 'text2sql_processor') or self.text2sql_processor is None:
+            from text2sql_module.text2sql_processor_langgraph import Text2SQLProcessorLangGraph
+            self.text2sql_processor = Text2SQLProcessorLangGraph()
         
         # 检查Apriori处理器
-        if not hasattr(self.apriori_agent, 'apriori_processor') or self.apriori_agent.apriori_processor is None:
-            from agents.apriori_agent import My_Apriori_ProcessorLangGraph
+        if not hasattr(self, 'apriori_processor') or self.apriori_processor is None:
+            from text2sql_module.huaxiang_Apriori import My_Apriori_ProcessorLangGraph
             try:
-                self.apriori_agent.apriori_processor = My_Apriori_ProcessorLangGraph()
+                self.apriori_processor = My_Apriori_ProcessorLangGraph()
             except Exception as e:
                 logger.error(f"Apriori处理器初始化失败: {str(e)}")
-                self.apriori_agent.apriori_processor = None
+                self.apriori_processor = None
         
         # 注意：AutoGen中AssistantAgent的function_map是只读属性，不能直接赋值
         # 它应该在初始化时通过参数设置，这里不需要额外设置
@@ -955,16 +882,14 @@ class IntegratedMultiAgentSystem:
         agents = [
             self.user_proxy,
             self.decision_agent,
-            self.text2sql_agent,
-            self.apriori_agent,
         ]
 
         # 创建群组聊天
         self.group_chat = GroupChat(
             agents=agents,
             messages=[],
-            max_round=20,  # 增加对话轮次，避免复杂分析被提前终止
-            speaker_selection_method="auto",  # 改为auto模式，智能选择下一个发言者
+            max_round=30,  # 增加对话轮次，避免复杂分析被提前终止
+            speaker_selection_method="round_robin",  # 改为auto模式，智能选择下一个发言者
             allow_repeat_speaker=True,  # 允许重复发言，确保user_proxy可以在decision_agent之后立即发言生成报告
             send_introductions=True  # 开启智能体介绍，增强对话上下文
         )
@@ -1191,8 +1116,7 @@ class IntegratedMultiAgentSystem:
             permissions: 权限配置字典
         """
         agent_map = {
-            "text2sql_agent": self.text2sql_agent,
-            "apriori_agent": self.apriori_agent,
+          
            
             "decision_agent": self.decision_agent
         }
@@ -1531,3 +1455,8 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
